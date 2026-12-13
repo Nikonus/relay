@@ -1,0 +1,104 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { api } from "@/lib/api";
+import { formatDateTime, parseCsv } from "@/lib/format";
+import type { Provider } from "@/lib/types";
+import { useApi } from "@/lib/use-api";
+import { Badge, Button, DataState, EmptyState, Field, Notice, PageHeader, Panel, RequireRole, statusTone, useAction } from "@/components/ui";
+
+export default function ProvidersPage() {
+  const providers = useApi<{ data: Provider[] }>("/admin/providers");
+  const create = useAction();
+  const toggle = useAction();
+  const [name, setName] = useState("");
+  const [kind, setKind] = useState("groq");
+  const [ref, setRef] = useState("RELAY_PROVIDER_SECRET_");
+  const [models, setModels] = useState("");
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const ok = await create.run(() =>
+      api("/admin/providers", {
+        method: "POST",
+        body: { name, provider: kind, ...(kind === "mock" ? {} : { secret_ref: ref }), allowed_models: parseCsv(models) },
+      }),
+    );
+    if (ok) {
+      setName("");
+      setModels("");
+      providers.reload();
+    }
+  }
+
+  async function setStatus(id: string, action: "enable" | "disable") {
+    await toggle.run(() => api(`/admin/providers/${id}/${action}`, { method: "POST" }));
+    providers.reload();
+  }
+
+  return (
+    <div className="stack">
+      <PageHeader title="Providers" description="Upstream model providers for this workspace. Credentials stay on the server: a provider references an environment variable by name and Relay never stores or shows its value." />
+      {create.error ? <Notice tone="danger">{create.error}</Notice> : null}
+      {toggle.error ? <Notice tone="danger">{toggle.error}</Notice> : null}
+      <RequireRole minimum="admin" fallback={<Notice tone="info">Your role is read-only. Adding providers needs the admin role.</Notice>}>
+        <form className="panel" onSubmit={submit} aria-label="Add provider">
+          <header><h2>Add provider</h2></header>
+          <div className="panel-body stack-sm">
+            <div className="form-grid">
+              <Field label="Name" htmlFor="p-name"><input id="p-name" type="text" required maxLength={64} value={name} onChange={(e) => setName(e.target.value)} /></Field>
+              <Field label="Provider" htmlFor="p-kind">
+                <select id="p-kind" value={kind} onChange={(e) => setKind(e.target.value)}>
+                  <option value="groq">Groq</option>
+                  <option value="openrouter">OpenRouter</option>
+                  <option value="mock">Mock (deterministic, no network)</option>
+                </select>
+              </Field>
+              {kind !== "mock" ? (
+                <Field label="Secret reference" htmlFor="p-ref" hint="Name of a server environment variable. Must start with RELAY_PROVIDER_SECRET_.">
+                  <input id="p-ref" type="text" required pattern="RELAY_PROVIDER_SECRET_[A-Z0-9_]{1,48}" value={ref} onChange={(e) => setRef(e.target.value)} />
+                </Field>
+              ) : null}
+              <Field label="Allowed models" htmlFor="p-models" hint="Comma separated provider model ids"><input id="p-models" type="text" required value={models} onChange={(e) => setModels(e.target.value)} /></Field>
+            </div>
+            <div className="actions"><Button type="submit" variant="primary" disabled={create.pending || !name.trim() || !models.trim()}>{create.pending ? "Adding" : "Add provider"}</Button></div>
+          </div>
+        </form>
+      </RequireRole>
+      <Panel title="Configured providers" flush>
+        <DataState state={providers} columns={["Name", "Type", "Status", "Health", "Models"]} onRetry={providers.reload} isEmpty={(p) => p.data.length === 0} empty={<EmptyState title="No providers configured" description="Add a provider, then create a routing policy that uses it." />}>
+          {(p) => (
+            <table>
+              <thead><tr><th>Name</th><th>Type</th><th>Status</th><th>Health</th><th>Secret</th><th>Models</th><th>Added</th><th>Actions</th></tr></thead>
+              <tbody>
+                {p.data.map((c) => (
+                  <tr key={c.id}>
+                    <td>{c.name}<div className="hint mono">{c.id}</div></td>
+                    <td>{c.provider}</td>
+                    <td><Badge tone={statusTone(c.status)}>{c.status}</Badge></td>
+                    <td>
+                      <Badge tone={statusTone(c.health)}>{c.reason ? c.reason.replaceAll("_", " ") : c.health}</Badge>
+                      {c.circuit ? <div className="hint">circuit {c.circuit.replace("_", " ")}</div> : null}
+                    </td>
+                    <td>{c.secret_ref ? <><span className="mono">{c.secret_ref}</span><div className="hint">{c.secret_configured ? "provisioned on server" : "not provisioned on server"}</div></> : "none needed"}</td>
+                    <td className="mono">{c.allowed_models.join(", ")}</td>
+                    <td>{formatDateTime(c.created_at)}</td>
+                    <td>
+                      <RequireRole minimum="admin">
+                        {c.status === "active" ? (
+                          <Button small onClick={() => setStatus(c.id, "disable")} disabled={toggle.pending}>Disable</Button>
+                        ) : (
+                          <Button small onClick={() => setStatus(c.id, "enable")} disabled={toggle.pending}>Enable</Button>
+                        )}
+                      </RequireRole>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </DataState>
+      </Panel>
+    </div>
+  );
+}

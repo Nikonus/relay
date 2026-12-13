@@ -1,0 +1,10 @@
+.git
+**/node_modules
+**/.next
+**/__pycache__
+.mypy_cache
+.pytest_cache
+.ruff_cache
+.env
+web/tests
+tests

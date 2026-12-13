@@ -1,0 +1,66 @@
+# Local stack: PostgreSQL, Redis, migrations, API and web console.
+# Copy .env.example to .env and set the passwords and RELAY_KEY_PEPPER first.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: relay_owner
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?set DB_OWNER_PASSWORD}
+      POSTGRES_DB: relay
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U relay_owner -d relay"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    build: .
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      RELAY_DATABASE_OWNER_URL: postgresql+asyncpg://relay_owner:${DB_OWNER_PASSWORD}@db:5432/relay
+    depends_on:
+      db: { condition: service_healthy }
+
+  roles:
+    image: postgres:16
+    entrypoint: ["psql", "-v", "ON_ERROR_STOP=1", "-c", "ALTER ROLE relay_app LOGIN PASSWORD '${DB_APP_PASSWORD:?set DB_APP_PASSWORD}'"]
+    environment:
+      PGHOST: db
+      PGUSER: relay_owner
+      PGPASSWORD: ${DB_OWNER_PASSWORD}
+      PGDATABASE: relay
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  api:
+    build: .
+    environment:
+      RELAY_KEY_PEPPER: ${RELAY_KEY_PEPPER:?set RELAY_KEY_PEPPER (32+ random characters)}
+      RELAY_DATABASE_URL: postgresql+asyncpg://relay_app:${DB_APP_PASSWORD}@db:5432/relay
+      RELAY_REDIS_URL: redis://redis:6379/0
+      RELAY_COOKIE_SECURE: "false"  # local HTTP only; keep true behind HTTPS
+      RELAY_MOCK_ENABLED: "true"
+      RELAY_PROVIDER_SECRET_GROQ_MAIN: ${RELAY_PROVIDER_SECRET_GROQ_MAIN:-}
+    depends_on:
+      roles: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    ports: ["127.0.0.1:8000:8000"]
+
+  web:
+    build: ./web
+    environment:
+      RELAY_API_URL: http://api:8000
+    depends_on: [api]
+    ports: ["127.0.0.1:3000:3000"]
+
+volumes:
+  pgdata:
