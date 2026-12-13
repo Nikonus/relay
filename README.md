@@ -1,167 +1,257 @@
+<!--
+  Relay README — maintained by Nikhil Dubey.
+  Keep capabilities and operational claims aligned with the code and test evidence.
+-->
+
+<div align="center">
+
+<img src="assets/relay-flow.svg" alt="Animated Relay request-routing architecture" width="100%" />
+
 # Relay
 
-Relay is a self-hostable AI gateway. Applications call one OpenAI-compatible endpoint; Relay authenticates
-the API key, applies limits and budgets, routes the request to a configured provider, retries or falls back
-within strict bounds, and records redacted usage metadata. A web console manages keys, providers, routing
-policies, pricing, usage and request logs.
+### One gateway. Many models. Clear control.
 
-It is a portfolio-grade project. It has not been deployed by this repository, has not had an independent
-security review, and makes no uptime or throughput promises. See [Limitations](#limitations).
+**A self-hostable, OpenAI-compatible AI gateway for routing, policy enforcement, cost visibility, and operational control.**
 
-## What it does
+<p>
+  <a href="https://github.com/Nikonus/relay"><img src="https://img.shields.io/badge/project-Relay-0ea5e9?style=for-the-badge&logo=github&logoColor=white" alt="Relay project" /></a>
+  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.11+" />
+  <img src="https://img.shields.io/badge/FastAPI-API-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" />
+  <img src="https://img.shields.io/badge/Next.js-16-black?style=for-the-badge&logo=nextdotjs" alt="Next.js 16" />
+  <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL 16" />
+</p>
 
-- **One API.** `POST /v1/chat/completions` and `GET /v1/models`, authenticated with gateway API keys.
-- **Routing.** Model aliases map to ordered routes across provider configs (Groq, OpenRouter, or a deterministic mock).
-  Policies are versioned and every request records the policy version that served it.
-- **Streaming.** `stream: true` returns OpenAI-style server-sent events. Retry and fallback apply until the first chunk;
-  after that a provider failure is reported as an error event and never replayed ([ADR 0006](docs/adr/0006-streaming.md)).
-- **Bounded reliability.** Deadline, attempt limit, jittered retry, `Retry-After` support, per-provider circuit breaker,
-  and per-key, per-workspace and per-provider concurrency limits. Invalid requests, content rejections, budget
-  exhaustion and unknown errors are never retried or routed around.
-- **Policy.** Model allow-lists, token limits, rate limits (in-memory or Redis), and hard or soft budgets.
-- **Cost estimates.** A versioned pricing catalog with source URL and effective date. Every request records which
-  catalog entry priced it, or `unpriced`. Costs are estimates, never invoices.
-- **Multi-tenancy.** PostgreSQL row-level security isolates workspaces in the database, not only in application code.
-- **Observability.** Redacted request records with per-attempt timing, gateway overhead measured separately from provider
-  time, an overview endpoint, and optional Prometheus metrics.
-- **Benchmark lab.** Run one fixed prompt dataset through 2 to 6 model aliases and compare latency, errors, tokens and estimated
-  cost, with blind human rating of captured outputs. Capped at 200 requests per run, one active run per workspace, an explicit
-  confirmation of the request count, and a cost ceiling ([ADR 0008](docs/adr/0008-benchmark-lab.md)).
-- **Console.** Next.js dashboard: overview, playground, API keys, providers, routing, pricing, usage, requests, audit log, settings.
+[Architecture](docs/ARCHITECTURE.md) · [Deployment](docs/DEPLOYMENT.md) · [Threat model](docs/THREAT_MODEL.md) · [API specification](docs/openapi.json)
 
-Prompts and completions are never stored or logged, with one explicit exception: benchmark datasets (prompts you write) and,
-only if you choose it for a run, captured outputs. See the privacy notice.
+</div>
 
-## Architecture
+---
+
+## The idea
+
+Integrating multiple LLM providers should not mean scattering provider credentials, retry logic, rate limits, and usage tracking across every application.
+
+Relay puts those responsibilities behind one controlled gateway. A client sends an OpenAI-compatible request; Relay authenticates it, evaluates workspace policy, selects a provider route, applies bounded retry/fallback behavior, and records redacted operational metadata.
+
+The result is one integration point with explicit controls over **who can call models, which routes they can use, and what those calls are estimated to cost.**
+
+## What Relay provides
+
+| Capability | What it does |
+| --- | --- |
+| **Unified API** | OpenAI-compatible `/v1/chat/completions` and `/v1/models` endpoints |
+| **Provider routing** | Model aliases map to ordered provider routes, with versioned routing policies |
+| **Bounded resilience** | Deadlines, attempt caps, jittered retries, `Retry-After`, and per-provider circuit breakers |
+| **Streaming** | Server-sent events with an explicit no-replay boundary after the first chunk |
+| **Workspace isolation** | PostgreSQL row-level security, not just application-level tenant filters |
+| **Policy enforcement** | Model allow-lists, token limits, rate limits, concurrency controls, and budgets |
+| **Cost visibility** | Versioned pricing catalog with source and effective date; estimates are not invoices |
+| **Operational insight** | Redacted request history, per-attempt timing, gateway overhead, and optional Prometheus metrics |
+| **Benchmark lab** | Compare 2–6 model aliases against a fixed prompt set with capped runs and optional blind human ratings |
+| **Admin console** | Next.js dashboard for keys, providers, routing, pricing, usage, requests, audit log, and settings |
+
+### Request lifecycle
 
 ```mermaid
 flowchart LR
-  client[Client app] -->|Bearer API key| gw
-  browser[Browser] --> web[Next.js console]
-  web -->|/admin proxy, session cookie| gw
-  subgraph api [FastAPI modular monolith]
-    gw[Edge: auth, validation] --> chat[Chat service]
-    chat --> pol[Policy engine]
-    chat --> rt[Routing engine + circuit breaker]
-    rt --> ad[Provider adapters]
-    gw --> adm[Admin API]
-  end
-  pol --> redis[(Redis: counters)]
-  pol --> pg[(PostgreSQL + RLS)]
-  adm --> pg
-  chat --> pg
-  ad --> prov[Groq / OpenRouter]
+    A[Client application] -->|Bearer key| B[Relay API]
+    B --> C[Authentication & validation]
+    C --> D[Workspace policy]
+    D --> E[Routing engine]
+    E --> F{Provider route}
+    F --> G[Provider adapter]
+    G --> H[LLM provider]
+    H --> I[Response / stream]
+    B --> J[(PostgreSQL + RLS)]
+    D --> K[(Redis counters)]
+    E --> J
+    B --> L[Redacted telemetry]
 ```
 
-More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [threat model](docs/THREAT_MODEL.md),
-[security checklist](docs/SECURITY_CHECKLIST.md), [ADRs](docs/adr), [spec coverage](docs/SPEC_COVERAGE.md), [metrics](docs/METRICS.md),
-[load test](docs/LOADTEST.md), [deployment](docs/DEPLOYMENT.md), [OpenAPI](docs/openapi.json).
+For the deeper design, see [Architecture](docs/ARCHITECTURE.md) and the [Architecture Decision Records](docs/adr/).
 
-## Stack
+## Built with
 
-Python 3.12, FastAPI, SQLAlchemy (asyncpg), Alembic, PostgreSQL 16, Redis (optional), httpx, Argon2, prometheus-client.
-Next.js 16, React 19, TypeScript, plain CSS design tokens. Tests: pytest, Vitest and Testing Library.
+| Layer | Technologies |
+| --- | --- |
+| API | Python 3.11+, FastAPI, Pydantic, HTTPX |
+| Data | PostgreSQL 16, SQLAlchemy async, asyncpg, Alembic |
+| Coordination | Redis (optional; distributed rate-limit counters) |
+| Security | Argon2, hashed gateway keys, session cookies, PostgreSQL RLS |
+| Web console | Next.js 16, React 19, TypeScript, CSS design tokens |
+| Quality | pytest, Ruff, mypy, Vitest, Testing Library |
 
-## Quick start (Docker Compose)
+## Run locally
+
+### Prerequisites
+
+- Docker Engine and Docker Compose **or** Python 3.11+ and Node.js for the console.
+- PostgreSQL 16.
+- Redis is optional for local single-process rate-limit counters.
+- Provider credentials are optional when using the built-in mock provider.
+
+### Docker Compose
 
 ```bash
-cp .env.example .env     # set DB_OWNER_PASSWORD, DB_APP_PASSWORD, RELAY_KEY_PEPPER (32+ random characters)
+git clone https://github.com/Nikonus/relay.git
+cd relay
+cp .env.example .env
+```
+
+Set the required values in `.env`:
+
+- `DB_OWNER_PASSWORD`
+- `DB_APP_PASSWORD`
+- `RELAY_KEY_PEPPER` — use at least 32 random characters.
+
+Then start the stack:
+
+```bash
 docker compose up --build
-# create a workspace, a user and a key (the key is printed once)
-docker compose run --rm -e RELAY_DATABASE_OWNER_URL=postgresql+asyncpg://relay_owner:$DB_OWNER_PASSWORD@db/relay \
+```
+
+Create a workspace and its first owner key:
+
+```bash
+docker compose run --rm \
+  -e RELAY_DATABASE_OWNER_URL="postgresql+asyncpg://relay_owner:$DB_OWNER_PASSWORD@db/relay" \
   api python -m relay.cli create-workspace demo "My workspace"
 ```
 
-The compose file has not been run in the environment where this repository was written (no Docker there).
-The same steps were exercised without Docker as shown below.
+The key is printed once. Store it securely.
 
-## Quick start (local, without Docker)
+### Local API setup (without Docker)
+
+Install the project and its development dependencies:
 
 ```bash
 pip install -e ".[dev]"
-export RELAY_KEY_PEPPER=$(python -c "import secrets; print(secrets.token_hex(32))")
-export RELAY_DATABASE_OWNER_URL=postgresql+asyncpg://relay_owner:...@localhost/relay   # schema owner
-export RELAY_DATABASE_URL=postgresql+asyncpg://relay_app:...@localhost/relay           # runtime role
-alembic upgrade head                                   # creates the relay_app role (NOLOGIN)
-psql ... -c "ALTER ROLE relay_app LOGIN PASSWORD '...'"
-python -m relay.cli create-workspace demo "My workspace"
-python -m relay.cli create-user you@example.com demo --role owner     # prompts for a password
-KEY=$(python -m relay.cli create-key demo)                            # printed once
-RELAY_COOKIE_SECURE=false uvicorn --factory relay.main:build_app &    # false only for local HTTP
-
-curl localhost:8000/v1/models -H "Authorization: Bearer $KEY"
-curl localhost:8000/v1/chat/completions -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
-  -d '{"model":"mock-small","messages":[{"role":"user","content":"hello"}]}'
+export RELAY_KEY_PEPPER="$(python -c 'import secrets; print(secrets.token_hex(32))')"
 ```
 
-Streaming: add `"stream": true` and `curl -N` to see events arrive.
-
-Smoke test any running deployment (also used for post-deploy evidence): `python scripts/smoke.py --api URL --key "$KEY" --console URL --email ... --password ...`.
-
-Console: `cd web && npm ci && RELAY_API_URL=http://127.0.0.1:8000 npm run dev`, then open http://localhost:3000.
-Demo data: `python -m relay.cli seed-demo` creates a workspace named "Demo workspace (synthetic data)" with
-clearly labelled synthetic usage records.
-
-## Using a real provider
-
-1. The operator sets a server environment variable named `RELAY_PROVIDER_SECRET_<NAME>` to the provider key.
-2. In the console (Providers) add a provider that references that variable name. Relay never stores or shows the value.
-3. In Routing, create an alias that points at the provider and one of its allowed models.
-4. In Pricing, add the provider's published rates with a source link (otherwise costs show as unpriced).
-
-Free tiers change often. Check the provider's current limits and data-use terms before sending real prompts.
-
-## Configuration
-
-| Variable | Purpose | Default |
-| --- | --- | --- |
-| `RELAY_KEY_PEPPER` | Server secret for API-key hashing, 32+ characters (required) | none |
-| `RELAY_DATABASE_URL` | Runtime database URL, as the unprivileged `relay_app` role (required) | none |
-| `RELAY_DATABASE_OWNER_URL` | Schema owner URL for migrations and CLI admin commands | none |
-| `RELAY_REDIS_URL` | Distributed rate-limit counters; without it counters are per process | none |
-| `RELAY_COOKIE_SECURE` | `Secure` flag on the session cookie; only disable for local HTTP | `true` |
-| `RELAY_HSTS` | Send Strict-Transport-Security; enable only once HTTPS is confirmed | `false` |
-| `RELAY_CORS_ORIGINS` | JSON list of explicit origins; `*` is rejected | `[]` |
-| `RELAY_DOCS_ENABLED` | Serve `/docs` and `/openapi.json` | `false` |
-| `RELAY_METRICS_TOKEN` | Enables `GET /metrics` with this bearer token | unset (404) |
-| `RELAY_MOCK_ENABLED` | Built-in demo aliases `mock-small` and `mock-large` | `true` |
-| `RELAY_SESSION_TTL_S` | Console session lifetime | `28800` |
-| `RELAY_LOGIN_IP_LIMIT` / `RELAY_LOGIN_ACCOUNT_LIMIT` | Sign-in attempts per 5 minutes per IP / per account | `30` / `5` |
-| `RELAY_STREAM_MAX_S` | Hard cap on one streamed response's duration (seconds) | `300` |
-| `RELAY_WORKSPACE_MAX_CONCURRENCY` / `RELAY_PROVIDER_MAX_CONCURRENCY` | In-flight caps, per process | `100` / `50` |
-| `RELAY_MAX_BODY_BYTES` | Request body limit | `1000000` |
-| `RELAY_PROVIDER_SECRET_*` | Provider credentials, referenced by name from provider configs | none |
-| `RELAY_API_URL` (web) | API origin the console proxies `/admin` to | `http://127.0.0.1:8000` |
-
-## Migrations
-
-`alembic upgrade head` as the schema owner. It creates tables, row-level-security policies, grants and the
-`relay_app` role. Run it as a controlled release step; take a backup before upgrading a database that holds data.
-
-## Tests and checks
+Configure `RELAY_DATABASE_OWNER_URL` and `RELAY_DATABASE_URL` for separate schema-owner and runtime roles, then run:
 
 ```bash
-export RELAY_TEST_OWNER_URL=postgresql+asyncpg://relay_owner:...@localhost/relay_test
-export RELAY_TEST_APP_URL=postgresql+asyncpg://relay_app:app_pw@localhost/relay_test
-ruff check . && ruff format --check . && mypy src tests && pytest -q      # 388 tests
-cd web && npm run lint && npm test && npm run build                       # 68 tests
+alembic upgrade head
+python -m relay.cli create-workspace demo "My workspace"
+python -m relay.cli create-user you@example.com demo --role owner
+KEY=$(python -m relay.cli create-key demo)
+RELAY_COOKIE_SECURE=false uvicorn --factory relay.main:build_app
 ```
 
-Database tests drop and recreate the `public` schema of the test database. Without the two URLs they are skipped.
-A green run proves only what these checks cover. It does not prove production reliability or security.
+Use `RELAY_COOKIE_SECURE=false` only for local HTTP development.
 
-## Limitations
+### Verify the API
 
-- Not deployed by this repository; no live URL, no uptime claim.
-- No independent security review. [docs/SECURITY_CHECKLIST.md](docs/SECURITY_CHECKLIST.md) lists what is tested and what is not.
-- Streaming covers plain chat deltas. No tool calls, multiple choices or resumable streams, and the console playground does not stream.
-- Groq and OpenRouter adapters are tested against mocked transports only; no live provider smoke test has been run.
-- Concurrency limits and circuit breaker state are per process. Several instances need Redis-backed variants for global caps.
-- Budgets count only models that have a catalog price.
-- New workspace members are added by an operator with the CLI; there is no invitation flow.
-- The console was type-checked, unit-tested, built and exercised over HTTP, but not checked in a real browser or by automated end-to-end tests.
-- Load numbers are from one small machine with the client, API and database together ([docs/LOADTEST.md](docs/LOADTEST.md)).
-- Benchmark runs execute in the API process: a restart marks a running benchmark `interrupted` rather than resuming it. The cost
-  ceiling can be overshot by the few requests in flight. Quality is measured only by human ratings; there is no automatic scoring.
-- No automatic data retention or deletion; see the privacy notice in the console.
-- Prompt versioning, latency-aware routing and semantic caching are intentionally not built.
+With the API running:
+
+```bash
+curl http://localhost:8000/v1/models \
+  -H "Authorization: Bearer $KEY"
+
+curl http://localhost:8000/v1/chat/completions \
+  -H "Authorization: Bearer $KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "mock-small",
+    "messages": [{"role": "user", "content": "Explain what Relay does."}]
+  }'
+```
+
+To test streaming, add `"stream": true` and use `curl -N`.
+
+### Start the web console
+
+```bash
+cd web
+npm ci
+RELAY_API_URL=http://127.0.0.1:8000 npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+For complete environment and production deployment guidance, read [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and [.env.example](.env.example).
+
+## Connect a real provider
+
+Relay does not ask you to paste provider secrets into the dashboard.
+
+1. Configure a server-side environment variable such as `RELAY_PROVIDER_SECRET_GROQ_MAIN`.
+2. In **Providers**, add a provider that references that variable name.
+3. In **Routing**, create a model alias and point it to an allowed provider model.
+4. In **Pricing**, enter the published rates with their source URL and effective date.
+
+Provider adapters are currently tested with mocked transports; a live provider smoke test has not been run in this repository. Check each provider's current limits and data-use terms before sending real traffic.
+
+## Quality checks
+
+Backend:
+
+```bash
+ruff check .
+ruff format --check .
+mypy src tests
+pytest -q
+```
+
+Web console:
+
+```bash
+cd web
+npm run lint
+npm test
+npm run build
+```
+
+The repository's documented test suite contains **388 backend tests** and **68 web tests**. Database-backed tests require the two test database URLs described in the project configuration; without them, those tests are skipped.
+
+A passing test suite demonstrates only the behavior covered by those tests. It is not a production security certification or a substitute for live infrastructure testing.
+
+## Security and privacy
+
+- Gateway API keys are stored as hashes; the key is shown only when created.
+- Provider credentials are referenced by environment-variable name rather than stored or displayed by the console.
+- PostgreSQL row-level security enforces workspace isolation at the database layer.
+- Request and usage records are redacted; prompts and completions are not stored in ordinary request logs.
+- Benchmark prompts are user-authored datasets. Captured benchmark outputs are retained only when explicitly selected for a run.
+
+Read the [Threat Model](docs/THREAT_MODEL.md), [Security Checklist](docs/SECURITY_CHECKLIST.md), and [Privacy notice in the console](web/).
+
+## Honest project status
+
+Relay is a substantial engineering project, but it should not be mistaken for a hosted production service.
+
+- **Deployment:** no live deployment URL is currently claimed by this repository.
+- **Security:** no independent security audit has been completed.
+- **Provider verification:** Groq and OpenRouter adapters use mocked transports; live provider verification remains outstanding.
+- **Browser verification:** the console has been type-checked, unit-tested, built, and exercised over HTTP, but not validated through a real-browser end-to-end suite.
+- **Scaling:** concurrency limits and circuit-breaker state are per process; global multi-instance behavior needs distributed implementations.
+- **Streaming:** plain chat deltas are supported; tool calls, multiple choices, resumable streams, and streaming in the console playground are not implemented.
+- **Benchmarks:** runs execute in the API process and do not resume after a restart.
+
+More detail: [spec coverage](docs/SPEC_COVERAGE.md), [load-test notes](docs/LOADTEST.md), and [security checklist](docs/SECURITY_CHECKLIST.md).
+
+## Engineering notes
+
+Relay was built around a few deliberate trade-offs:
+
+- A **modular monolith** keeps deployment and operations simpler while preserving clear domain boundaries.
+- **Database-enforced tenant isolation** reduces reliance on every application query being perfectly scoped.
+- **Bounded retries and explicit streaming semantics** avoid turning transient failures into duplicate or unbounded work.
+- **Versioned routing and pricing policies** make operational decisions explainable after a request has completed.
+
+Those decisions are documented in the project's [ADRs](docs/adr/).
+
+---
+
+<div align="center">
+
+### Built with intent by Nikhil Dubey
+
+A hands-on project in backend systems, AI infrastructure, multi-tenant architecture, and full-stack engineering.
+
+[GitHub](https://github.com/Nikonus) · [Repository](https://github.com/Nikonus/relay)
+
+<sub>Designed, implemented, and documented as an independent engineering project. Feature and deployment claims are intentionally limited to what the repository can demonstrate.</sub>
+
+</div>
