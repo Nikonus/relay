@@ -137,6 +137,46 @@ class RoutingStore:
             raise
         return _config(row)
 
+    async def update_provider_credential(
+        self, workspace_id: str, config_id: str, encrypted_api_key: bytes
+    ) -> ProviderConfig | None:
+        with storage_guard():
+            async with self._db.tenant(workspace_id) as conn:
+                row = (
+                    await conn.execute(
+                        text(
+                            f"UPDATE provider_configs SET secret_ref = NULL, encrypted_api_key = :e "
+                            f"WHERE id = :i AND workspace_id = :w RETURNING {_CONFIG_COLS}"
+                        ),
+                        {"e": encrypted_api_key, "i": config_id, "w": workspace_id},
+                    )
+                ).first()
+        return _config(row) if row else None
+
+    async def provider_in_use(self, workspace_id: str, config_id: str) -> bool:
+        with storage_guard():
+            async with self._db.tenant(workspace_id) as conn:
+                return bool(
+                    await conn.execute(
+                        text(
+                            "SELECT EXISTS (SELECT 1 FROM routing_policies rp "
+                            "CROSS JOIN LATERAL jsonb_array_elements(rp.routes) route "
+                            "WHERE rp.workspace_id = :w AND rp.is_active "
+                            "AND route->>'provider_config_id' = :i)"
+                        ),
+                        {"w": workspace_id, "i": config_id},
+                    )
+                ).scalar_one()
+
+    async def delete_provider(self, workspace_id: str, config_id: str) -> bool:
+        with storage_guard():
+            async with self._db.tenant(workspace_id) as conn:
+                result = await conn.execute(
+                    text("DELETE FROM provider_configs WHERE id = :i AND workspace_id = :w"),
+                    {"i": config_id, "w": workspace_id},
+                )
+        return result.rowcount == 1
+
     async def list_providers(self, workspace_id: str) -> list[ProviderConfig]:
         with storage_guard():
             async with self._db.tenant(workspace_id) as conn:
