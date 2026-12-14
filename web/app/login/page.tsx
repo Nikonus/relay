@@ -32,7 +32,7 @@ export default function LoginPage() {
       <div className="login-card stack">
         <div>
           <h1>Sign in to Relay</h1>
-          <p style={{ color: "var(--text-muted)" }}>Workspace console for gateway keys, routing and usage.</p>
+          <p className="text-muted">Workspace console for gateway keys, routing and usage.</p>
         </div>
         <form className="panel" onSubmit={submit} aria-label="Sign in">
           <div className="panel-body stack-sm">
@@ -48,7 +48,7 @@ export default function LoginPage() {
             </Button>
           </div>
         </form>
-        <p style={{ color: "var(--text-muted)", fontSize: "0.875rem" }}>
+        <p className="text-muted text-sm">
           New to Relay? <Link href="/register">Create an account</Link>. Read the <Link href="/terms">terms</Link> and{" "}
           <Link href="/privacy">privacy notice</Link>.
         </p>
