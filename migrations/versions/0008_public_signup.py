@@ -37,8 +37,12 @@ def upgrade() -> None:
         END;
         $$
     """)
-    op.execute("REVOKE ALL ON FUNCTION relay_register_workspace(text, text, text, text, text) FROM PUBLIC")
-    op.execute("GRANT EXECUTE ON FUNCTION relay_register_workspace(text, text, text, text, text) TO relay_app")
+    op.execute(
+        "REVOKE ALL ON FUNCTION relay_register_workspace(text, text, text, text, text) FROM PUBLIC"
+    )
+    op.execute(
+        "GRANT EXECUTE ON FUNCTION relay_register_workspace(text, text, text, text, text) TO relay_app"
+    )
 
 
 def downgrade() -> None:
