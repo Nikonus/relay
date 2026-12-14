@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import platform
 import re
+import secrets
 import time
 from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime, timedelta
@@ -12,8 +13,9 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.exc import IntegrityError
 
-from relay.admin.security import digest, digests_match, new_token
+from relay.admin.security import digest, digests_match, hash_password, new_token
 from relay.admin.service import ROLE_RANK, AdminAuth, SessionPrincipal
 from relay.admin.store import AdminStore, AuditEvent, decode_cursor, encode_cursor
 from relay.auth.keys import ApiKeyRecord, ApiKeyService
@@ -43,6 +45,12 @@ from relay.routing.store import (
 )
 
 
+def _short_email(value: str) -> str:
+    import hashlib
+
+    return hashlib.sha256(value.encode()).hexdigest()[:16]
+
+
 def _relay_version() -> str:
     from importlib.metadata import PackageNotFoundError, version
 
@@ -66,6 +74,12 @@ class LoginBody(_Body):
     email: str = Field(max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     password: str = Field(min_length=1, max_length=256)
     workspace_id: str | None = Field(default=None, max_length=128)
+
+
+class RegisterBody(_Body):
+    email: str = Field(max_length=254, pattern=r"^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+    password: str = Field(min_length=12, max_length=256)
+    workspace_name: str = Field(min_length=2, max_length=80)
 
 
 class RateLimitBody(_Body):
@@ -281,6 +295,42 @@ def build_admin_router(
     viewer, admin = require("viewer"), require("admin")
 
     # ---- session --------------------------------------------------------------
+
+    @router.post("/auth/register")
+    async def register(body: RegisterBody, request: Request) -> JSONResponse:
+        """Public signup: every registrant receives a new isolated workspace."""
+        check_origin(request)
+        email = body.email.strip().lower()
+        ip = request.client.host if request.client else "unknown"
+        await auth._limit(f"signup:ip:{ip}", 5)
+        await auth._limit(f"signup:acct:{_short_email(email)}", 3)
+        user_id = f"usr_{secrets.token_hex(8)}"
+        workspace_id = f"ws_{secrets.token_hex(10)}"
+        try:
+            await store.register_workspace_user(
+                user_id, email, hash_password(body.password), workspace_id, body.workspace_name.strip()
+            )
+        except IntegrityError:
+            raise ApiError("email_already_registered", 409) from None
+
+        result = await auth.login(email, body.password, workspace_id, ip, rid(request))
+        response = _json(
+            {
+                "csrf_token": result.csrf_token,
+                "user": {"id": result.principal.user_id, "email": result.principal.email},
+                "workspace_id": result.principal.workspace_id,
+                "role": result.principal.role,
+            },
+            201,
+        )
+        response.set_cookie(
+            COOKIE, result.session_token, max_age=result.ttl_s, httponly=True,
+            secure=settings.cookie_secure, samesite="strict", path="/admin",
+        )
+        await store.audit(
+            AuditEvent("auth.register", "success", workspace_id, user_id, user_id, rid(request))
+        )
+        return response
 
     @router.post("/auth/login")
     async def login(body: LoginBody, request: Request) -> JSONResponse:
