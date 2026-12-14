@@ -109,8 +109,8 @@ export default function KeysPage() {
               <Field label="Budget period" htmlFor="k-period"><select id="k-period" value={period} onChange={(e) => setPeriod(e.target.value)}><option value="monthly">Monthly</option><option value="daily">Daily</option></select></Field>
               <Field label="Allowed model aliases" htmlFor="k-alias" hint="Comma separated. Empty means all."><input id="k-alias" type="text" value={aliases} onChange={(e) => setAliases(e.target.value)} /></Field>
             </div>
-            <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-              <legend className="label" style={{ fontWeight: 600, fontSize: "0.875rem" }}>Scopes</legend>
+            <fieldset className="fieldset-reset">
+              <legend className="label" className="label">Scopes</legend>
               <div className="check-row">
                 <label><input type="checkbox" checked={chat} onChange={(e) => setChat(e.target.checked)} /> chat:completions</label>
                 <label><input type="checkbox" checked={models} onChange={(e) => setModels(e.target.checked)} /> models:read</label>
