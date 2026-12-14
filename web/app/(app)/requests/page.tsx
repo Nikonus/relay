@@ -21,6 +21,7 @@ export default function RequestsPage() {
   const [cursor, setCursor] = useState<string | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [more, setMore] = useState(false);
+  const [moreError, setMoreError] = useState<unknown>(null);
   const [error, setError] = useState<unknown>(null);
 
   const load = useCallback(async (f: typeof filters, after: string | null) => {
@@ -55,11 +56,14 @@ export default function RequestsPage() {
     setMore(true);
     try {
       const p = await load(applied, cursor);
-      setRows((r) => [...r, ...p.data]);
+      setRows((r) => {
+        const existing = new Set(r.map((item) => item.request_id));
+        return [...r, ...p.data.filter((item) => !existing.has(item.request_id))];
+      });
       setCursor(p.next_cursor);
+      setMoreError(null);
     } catch (e) {
-      setError(e);
-      setState("error");
+      setMoreError(e);
     } finally {
       setMore(false);
     }
@@ -113,8 +117,12 @@ export default function RequestsPage() {
                 ))}
               </tbody>
             </table>
-            <div className="panel-body actions">
-              {cursor ? <Button onClick={loadMore} disabled={more}>{more ? "Loading" : "Load more"}</Button> : <span className="hint">End of results. Showing {rows.length}.</span>}
+            <div className="panel-body stack-sm">
+              {moreError ? <ErrorState error={moreError} onRetry={loadMore} /> : null}
+              <div className="actions">
+                {cursor ? <Button onClick={loadMore} disabled={more}>{more ? "Loading" : "Load more"}</Button> : <span className="hint">End of results.</span>}
+                <span className="hint">Showing {rows.length} request(s).</span>
+              </div>
             </div>
           </>
         ) : null}
