@@ -87,7 +87,7 @@ function RunDetail({ runId, onChanged }: { runId: string; onChanged: () => void 
                 <dt>Settings</dt><dd>{run.repetitions} repetition(s), max {run.max_tokens} output tokens, outputs {run.capture_outputs ? "captured" : "not captured"}</dd>
                 <dt>Started</dt><dd>{formatDateTime(run.created_at)}{run.finished_at ? `, finished ${formatDateTime(run.finished_at)}` : ""}</dd>
               </dl>
-              <details style={{ marginTop: 12 }}>
+              <details className="details-spaced">
                 <summary>Environment and routes</summary>
                 <p className="hint">Relay {run.environment.relay_version}, Python {run.environment.python}, {run.environment.platform}.</p>
                 <ul>
@@ -126,13 +126,13 @@ function RunDetail({ runId, onChanged }: { runId: string; onChanged: () => void 
                   <div className="stack">
                     {[...byPrompt.entries()].map(([pid, rs]) => (
                       <section key={pid} aria-label={`Prompt ${pid}`}>
-                        <h3>{pid}: <span style={{ fontWeight: 400 }}>{prompts.get(pid)?.prompt ?? ""}</span></h3>
+                        <h3>{pid}: <span className="font-normal">{prompts.get(pid)?.prompt ?? ""}</span></h3>
                         <div className="stack-sm">
                           {[...rs].sort((a, b) => (blind ? hash(`${pid}:${a.alias}`) - hash(`${pid}:${b.alias}`) : a.alias.localeCompare(b.alias))).map((r, i) => (
                             <div className="panel" key={r.id}>
                               <div className="panel-body stack-sm">
                                 <div className="hint">{blind ? `Response ${String.fromCharCode(65 + i)}` : `${r.alias} (repetition ${r.repetition})`}</div>
-                                <p style={{ whiteSpace: "pre-wrap", margin: 0 }}>{r.output}</p>
+                                <p className="preformatted">{r.output}</p>
                                 <RequireRole minimum="admin">
                                   <div className="actions" role="group" aria-label="Rating">
                                     {[1, 2, 3, 4, 5].map((n) => (
@@ -263,8 +263,8 @@ export default function BenchmarksPage() {
               <Field label="Max output tokens" htmlFor="br-max" hint="1 to 512"><input id="br-max" type="number" min={1} max={512} value={maxTokens} onChange={(e) => setMaxTokens(e.target.value)} /></Field>
               <Field label="Cost ceiling (micro-USD)" htmlFor="br-ceil" hint="Required. The run stops once estimated spend reaches it. Unpriced models count as zero."><input id="br-ceil" type="number" min={0} required value={ceiling} onChange={(e) => setCeiling(e.target.value)} /></Field>
             </div>
-            <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-              <legend className="label" style={{ fontWeight: 600, fontSize: "0.875rem" }}>Model aliases to compare (2 to 6)</legend>
+            <fieldset className="fieldset-reset">
+              <legend className="label" className="label">Model aliases to compare (2 to 6)</legend>
               <div className="check-row">
                 {models.status === "ready" ? models.data.data.map((m) => (
                   <label key={m.alias}><input type="checkbox" checked={aliases.includes(m.alias)} onChange={() => toggle(m.alias)} /> {m.alias}</label>
