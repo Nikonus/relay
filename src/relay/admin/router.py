@@ -141,6 +141,10 @@ class ProviderBody(_Body):
     )
 
 
+class CredentialBody(_Body):
+    api_key: SecretStr = Field(min_length=1, max_length=4096)
+
+
 class RouteBody(_Body):
     provider_config_id: str = Field(min_length=1, max_length=64)
     model: str = Field(pattern=MODEL_ID)
@@ -603,6 +607,72 @@ def build_admin_router(
         changed(principal.workspace_id)
         await audit(request, principal, f"provider.{status}", config_id, "success")
         return _json(provider_json(config, None))
+
+    @router.post("/providers/{config_id}/test")
+    async def test_provider(
+        config_id: str, request: Request, principal: SessionPrincipal = Depends(admin)
+    ) -> JSONResponse:
+        configs = {c.id: c for c in await routing_store.list_providers(principal.workspace_id)}
+        config = configs.get(config_id)
+        if config is None:
+            raise ApiError("provider_not_found", 404)
+        if config.status != "active":
+            return _json({"id": config_id, "health": "unavailable", "reason": "disabled"}, 409)
+        changed(principal.workspace_id)
+        status = (await runtime_status(principal.workspace_id)).get(config_id)
+        if status is None:
+            result = {"id": config_id, "health": "unavailable", "reason": "credential_unavailable"}
+        else:
+            result = {"id": config_id, **status}
+        await audit(
+            request,
+            principal,
+            "provider.test",
+            config_id,
+            "success" if result["health"] == "healthy" else "failed",
+        )
+        return _json(result)
+
+    @router.put("/providers/{config_id}/credential")
+    async def replace_provider_credential(
+        config_id: str,
+        body: CredentialBody,
+        request: Request,
+        principal: SessionPrincipal = Depends(admin),
+    ) -> JSONResponse:
+        configs = {c.id: c for c in await routing_store.list_providers(principal.workspace_id)}
+        config = configs.get(config_id)
+        if config is None:
+            raise ApiError("provider_not_found", 404)
+        if config.provider == "mock":
+            raise ApiError("invalid_request", 400)
+        try:
+            encryption_key = (
+                settings.encryption_key.get_secret_value() if settings.encryption_key else None
+            )
+            encrypted_key = encrypt_credential(body.api_key.get_secret_value(), encryption_key)
+        except CredentialEncryptionError:
+            raise ApiError("service_unavailable", 503) from None
+        updated = await routing_store.update_provider_credential(
+            principal.workspace_id, config_id, encrypted_key
+        )
+        if updated is None:
+            raise ApiError("provider_not_found", 404)
+        changed(principal.workspace_id)
+        await audit(request, principal, "provider.credential.replace", config_id, "success")
+        return _json(provider_json(updated, None))
+
+    @router.delete("/providers/{config_id}")
+    async def delete_provider(
+        config_id: str, request: Request, principal: SessionPrincipal = Depends(admin)
+    ) -> JSONResponse:
+        if await routing_store.provider_in_use(principal.workspace_id, config_id):
+            raise ApiError("provider_in_use", 409)
+        if not await routing_store.delete_provider(principal.workspace_id, config_id):
+            raise ApiError("provider_not_found", 404)
+        changed(principal.workspace_id)
+        await audit(request, principal, "provider.delete", config_id, "success")
+        return _json({"id": config_id, "status": "deleted"})
 
     @router.post("/providers/{config_id}/disable")
     async def disable_provider(
