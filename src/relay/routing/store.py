@@ -102,7 +102,13 @@ class RoutingStore:
         self._db = db
 
     async def create_provider(
-        self, workspace_id: str, name: str, provider: str, secret_ref: str | None, models: list[str], encrypted_api_key: bytes | None = None
+        self,
+        workspace_id: str,
+        name: str,
+        provider: str,
+        secret_ref: str | None,
+        models: list[str],
+        encrypted_api_key: bytes | None = None,
     ) -> ProviderConfig:
         config_id = f"prv_{secrets.token_hex(8)}"
         try:
