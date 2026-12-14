@@ -41,7 +41,7 @@ function Members() {
                   <td>{u.email}{u.user_id === me.user.id ? <> <Badge tone="info">you</Badge></> : null}</td>
                   <td>
                     {isOwner ? (
-                      <select aria-label={`Role for ${u.email}`} value={u.role} disabled={change.pending} onChange={(e) => setRole(u.user_id, e.target.value)} style={{ width: "auto" }}>
+                      <select aria-label={`Role for ${u.email}`} value={u.role} disabled={change.pending} onChange={(e) => setRole(u.user_id, e.target.value)} className="control-auto">
                         <option value="owner">owner</option><option value="admin">admin</option><option value="viewer">viewer</option>
                       </select>
                     ) : <Badge>{u.role}</Badge>}
