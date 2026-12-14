@@ -65,6 +65,25 @@ class AdminStore:
     def __init__(self, db: Database) -> None:
         self._db = db
 
+    async def register_workspace_user(
+        self, user_id: str, email: str, password_hash: str, workspace_id: str, workspace_name: str
+    ) -> None:
+        """Atomically create a user, private workspace, and its first owner membership."""
+        with storage_guard():
+            async with self._db.scoped(login_email=email) as conn:
+                await conn.execute(
+                    text(
+                        "SELECT relay_register_workspace(:u, :e, :p, :w, :n)"
+                    ),
+                    {
+                        "u": user_id,
+                        "e": email.strip().lower(),
+                        "p": password_hash,
+                        "w": workspace_id,
+                        "n": workspace_name,
+                    },
+                )
+
     # ---- identity ---------------------------------------------------------
 
     async def find_user_by_email(self, email: str) -> UserRow | None:
