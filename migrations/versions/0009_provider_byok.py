@@ -38,11 +38,26 @@ def upgrade() -> None:
           'xai', 'mistral', 'together', 'fireworks', 'cerebras'
         ))"""
     )
+    op.execute(
+        "ALTER TABLE pricing_entries DROP CONSTRAINT pricing_entries_provider_check"
+    )
+    op.execute(
+        """ALTER TABLE pricing_entries ADD CONSTRAINT pricing_entries_provider_check
+        CHECK (provider IN (
+          'groq', 'mock', 'openrouter', 'openai', 'gemini', 'deepseek',
+          'xai', 'mistral', 'together', 'fireworks', 'cerebras'
+        ))"""
+    )
     op.execute("GRANT UPDATE (encrypted_api_key) ON provider_configs TO relay_app")
 
 
 def downgrade() -> None:
     op.execute("REVOKE UPDATE (encrypted_api_key) ON provider_configs FROM relay_app")
+    op.execute("ALTER TABLE pricing_entries DROP CONSTRAINT pricing_entries_provider_check")
+    op.execute(
+        """ALTER TABLE pricing_entries ADD CONSTRAINT pricing_entries_provider_check
+        CHECK (provider IN ('groq', 'mock'))"""
+    )
     op.execute("ALTER TABLE provider_configs DROP CONSTRAINT provider_configs_provider_check")
     op.execute(
         """ALTER TABLE provider_configs ADD CONSTRAINT provider_configs_provider_check
