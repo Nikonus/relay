@@ -561,8 +561,10 @@ def build_admin_router(
         is_mock = body.provider == "mock"
         has_legacy_ref = body.secret_ref is not None
         has_api_key = body.api_key is not None
-        if (is_mock and (has_legacy_ref or has_api_key)) or (
-            not is_mock and has_legacy_ref == has_api_key
+        if (
+            (is_mock and (has_legacy_ref or has_api_key))
+            or (not is_mock and has_legacy_ref == has_api_key)
+            or (has_legacy_ref and body.provider not in {"groq", "openrouter"})
         ):
             raise ApiError("invalid_request", 400)
         encrypted_key = None
