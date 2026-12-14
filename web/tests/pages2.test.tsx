@@ -83,24 +83,24 @@ describe("overview", () => {
 const provider = { id: "prv_1", name: "main", provider: "groq", status: "active", secret_ref: "RELAY_PROVIDER_SECRET_GROQ", secret_configured: false, allowed_models: ["m1"], created_at: "2026-12-01T00:00:00Z", health: "unavailable", reason: "secret_not_provisioned" };
 
 describe("providers", () => {
-  it("adds a provider by secret reference and reports unprovisioned secrets", async () => {
+  it("adds a provider with an API key and reports configured credential state", async () => {
     mockApi({ "/admin/providers": { data: [provider] }, "POST /admin/providers": () => json({ id: "prv_2" }, 201) });
     as("admin", <ProvidersPage />);
-    expect(await screen.findByText("not provisioned on server")).toBeInTheDocument();
+    expect(await screen.findByText("Missing")).toBeInTheDocument();
     expect(screen.getByText("secret not provisioned")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "second" } });
     fireEvent.change(screen.getByLabelText("Allowed models"), { target: { value: "m1, m2" } });
-    fireEvent.change(screen.getByLabelText("Secret reference"), { target: { value: "RELAY_PROVIDER_SECRET_SECOND" } });
+    fireEvent.change(screen.getByLabelText("Provider API key"), { target: { value: "sk-test-provider" } });
     fireEvent.click(screen.getByRole("button", { name: "Add provider" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url === "/admin/providers")).toBe(true));
-    expect(calls.find((c) => c.method === "POST" && c.url === "/admin/providers")?.body).toEqual({ name: "second", provider: "groq", secret_ref: "RELAY_PROVIDER_SECRET_SECOND", allowed_models: ["m1", "m2"] });
+    expect(calls.find((c) => c.method === "POST" && c.url === "/admin/providers")?.body).toEqual({ name: "second", provider: "groq", api_key: "sk-test-provider", allowed_models: ["m1", "m2"] });
   });
   it("hides the secret field for the mock provider and shows the server error", async () => {
     mockApi({ "/admin/providers": { data: [] }, "POST /admin/providers": () => apiError(409, "name_conflict", "A resource with that name already exists.") });
     as("admin", <ProvidersPage />);
     await screen.findByText("No providers configured");
     fireEvent.change(screen.getByLabelText("Provider"), { target: { value: "mock" } });
-    expect(screen.queryByLabelText("Secret reference")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Provider API key")).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "m" } });
     fireEvent.change(screen.getByLabelText("Allowed models"), { target: { value: "x" } });
     fireEvent.click(screen.getByRole("button", { name: "Add provider" }));
