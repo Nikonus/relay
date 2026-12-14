@@ -1,4 +1,5 @@
 """Adapter factory for the allowlisted OpenAI-compatible provider catalog."""
+
 from __future__ import annotations
 
 from collections.abc import Sequence
