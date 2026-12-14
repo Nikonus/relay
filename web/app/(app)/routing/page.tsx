@@ -93,7 +93,7 @@ export default function RoutingPage() {
                 <input id="r-alias" type="text" required maxLength={64} pattern="[A-Za-z0-9._:\-]{1,64}" value={alias} onChange={(e) => setAlias(e.target.value)} />
               </Field>
               <div className="stack-sm">
-                <div className="label" className="label">Routes in priority order</div>
+                <div className="label">Routes in priority order</div>
                 {routes.map((r, i) => {
                   const cfg = active.find((p) => p.id === r.provider_config_id);
                   return (
@@ -110,7 +110,7 @@ export default function RoutingPage() {
                           {cfg?.allowed_models.map((m) => <option key={m} value={m}>{m}</option>)}
                         </select>
                       </Field>
-                      <div className="actions" className="align-end">
+                      <div className="actions align-end">
                         <Button small disabled={routes.length === 1} onClick={() => setRoutes((rs) => rs.filter((_, idx) => idx !== i))}>Remove route</Button>
                       </div>
                     </div>
