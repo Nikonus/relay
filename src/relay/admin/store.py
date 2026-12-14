@@ -72,9 +72,7 @@ class AdminStore:
         with storage_guard():
             async with self._db.scoped(login_email=email) as conn:
                 await conn.execute(
-                    text(
-                        "SELECT relay_register_workspace(:u, :e, :p, :w, :n)"
-                    ),
+                    text("SELECT relay_register_workspace(:u, :e, :p, :w, :n)"),
                     {
                         "u": user_id,
                         "e": email.strip().lower(),
