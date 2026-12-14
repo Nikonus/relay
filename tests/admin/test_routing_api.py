@@ -113,7 +113,11 @@ async def env(db: Database, owner: AsyncEngine) -> AsyncIterator[Env]:
     http = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url=DEFAULT_BASE_URL)
     clock = Clock()
     settings = Settings(
-        key_pepper=PEPPER, encryption_key=SecretStr(ENCRYPTION_KEY), cookie_secure=False, login_ip_limit=1000, login_account_limit=1000
+        key_pepper=PEPPER,
+        encryption_key=SecretStr(ENCRYPTION_KEY),
+        cookie_secure=False,
+        login_ip_limit=1000,
+        login_account_limit=1000,
     )
     keys = ApiKeyService(SqlKeyRepository(db), PEPPER)
     resolver = DbRoutingResolver(
@@ -316,7 +320,8 @@ async def test_byok_provider_key_is_encrypted_and_never_returned(
     assert response.json()["secret_configured"] is True
 
     stored = await owner_scalar(
-        owner, "SELECT encode(encrypted_api_key, 'hex') FROM provider_configs WHERE id = :id",
+        owner,
+        "SELECT encode(encrypted_api_key, 'hex') FROM provider_configs WHERE id = :id",
         provider_id=provider_id,
     )
     assert stored and BYOK_KEY not in str(stored)
