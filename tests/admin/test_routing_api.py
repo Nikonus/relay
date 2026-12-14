@@ -222,7 +222,7 @@ def bearer(key: str) -> dict[str, str]:
         },
         {"name": "x", "provider": "groq", "allowed_models": [MODEL]},
         {"name": "x", "provider": "mock", "secret_ref": REF_A, "allowed_models": ["m"]},
-        {"name": "x", "provider": "openai", "secret_ref": REF_A, "allowed_models": [MODEL]},
+        {"name": "x", "provider": "custom", "secret_ref": REF_A, "allowed_models": [MODEL]},
         {"name": "x", "provider": "groq", "secret_ref": REF_A, "allowed_models": []},
         {"name": "x", "provider": "groq", "secret_ref": REF_A, "allowed_models": ["bad model!"]},
         {
@@ -322,7 +322,7 @@ async def test_byok_provider_key_is_encrypted_and_never_returned(
     stored = await owner_scalar(
         owner,
         "SELECT encode(encrypted_api_key, 'hex') FROM provider_configs WHERE id = :id",
-        provider_id=provider_id,
+        id=provider_id,
     )
     assert stored and BYOK_KEY not in str(stored)
     listed = (await client.get("/admin/providers")).json()["data"]
@@ -568,7 +568,7 @@ PRICE = {
         {"source_url": "javascript:alert(1)"},
         {"input_micros_per_mtok": -1},
         {"output_micros_per_mtok": 10**11},
-        {"provider": "openai"},
+        {"provider": "custom"},
         {"model": "bad model!"},
         {"effective_from": "2019-12-31"},
         {"effective_from": "2099-01-01"},
