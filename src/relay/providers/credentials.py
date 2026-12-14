@@ -1,4 +1,5 @@
 """Authenticated encryption for BYOK credentials using a deployment-managed key."""
+
 from __future__ import annotations
 
 import base64
