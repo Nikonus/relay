@@ -11,6 +11,11 @@ export default function ProvidersPage() {
   const providers = useApi<{ data: Provider[] }>("/admin/providers");
   const create = useAction();
   const toggle = useAction();
+  const test = useAction();
+  const replace = useAction();
+  const remove = useAction();
+  const [replacementKeys, setReplacementKeys] = useState<Record<string, string>>({});
+  const [testResults, setTestResults] = useState<Record<string, string>>({});
   const [name, setName] = useState("");
   const [kind, setKind] = useState("groq");
   const [apiKey, setApiKey] = useState("");
@@ -37,11 +42,38 @@ export default function ProvidersPage() {
     providers.reload();
   }
 
+  async function testProvider(id: string) {
+    const ok = await test.run(async () => {
+      const result = await api<{ health: string; reason?: string }>(`/admin/providers/${id}/test`, { method: "POST" });
+      setTestResults((current) => ({ ...current, [id]: result.reason ?? result.health }));
+    });
+    if (ok) providers.reload();
+  }
+
+  async function replaceProviderKey(id: string) {
+    const apiKey = replacementKeys[id]?.trim();
+    if (!apiKey) return;
+    const ok = await replace.run(() => api(`/admin/providers/${id}/credential`, { method: "PUT", body: { api_key: apiKey } }));
+    if (ok) {
+      setReplacementKeys((current) => ({ ...current, [id]: "" }));
+      providers.reload();
+    }
+  }
+
+  async function deleteProvider(id: string, name: string) {
+    if (!window.confirm(`Delete provider "${name}"? It must not be used by an active routing policy.`)) return;
+    const ok = await remove.run(() => api(`/admin/providers/${id}`, { method: "DELETE" }));
+    if (ok) providers.reload();
+  }
+
   return (
     <div className="stack">
       <PageHeader title="Providers" description="Upstream model providers for this workspace. Add your own provider API key. Relay encrypts credentials before storing them and never returns the key to the browser." />
       {create.error ? <Notice tone="danger">{create.error}</Notice> : null}
       {toggle.error ? <Notice tone="danger">{toggle.error}</Notice> : null}
+      {test.error ? <Notice tone="danger">{test.error}</Notice> : null}
+      {replace.error ? <Notice tone="danger">{replace.error}</Notice> : null}
+      {remove.error ? <Notice tone="danger">{remove.error}</Notice> : null}
       <RequireRole minimum="admin" fallback={<Notice tone="info">Your role is read-only. Adding providers needs the admin role.</Notice>}>
         <form className="panel" onSubmit={submit} aria-label="Add provider">
           <header><h2>Add provider</h2></header>
@@ -94,11 +126,31 @@ export default function ProvidersPage() {
                     <td>{formatDateTime(c.created_at)}</td>
                     <td>
                       <RequireRole minimum="admin">
-                        {c.status === "active" ? (
-                          <Button small onClick={() => setStatus(c.id, "disable")} disabled={toggle.pending}>Disable</Button>
-                        ) : (
-                          <Button small onClick={() => setStatus(c.id, "enable")} disabled={toggle.pending}>Enable</Button>
-                        )}
+                        <div className="stack-sm">
+                          <div className="actions">
+                            <Button small onClick={() => testProvider(c.id)} disabled={test.pending || c.status !== "active"}>Test connection</Button>
+                            {c.status === "active" ? (
+                              <Button small onClick={() => setStatus(c.id, "disable")} disabled={toggle.pending}>Disable</Button>
+                            ) : (
+                              <Button small onClick={() => setStatus(c.id, "enable")} disabled={toggle.pending}>Enable</Button>
+                            )}
+                          </div>
+                          {c.provider !== "mock" ? (
+                            <div className="actions">
+                              <input
+                                aria-label={`Replacement API key for ${c.name}`}
+                                type="password"
+                                autoComplete="off"
+                                placeholder="New API key"
+                                value={replacementKeys[c.id] ?? ""}
+                                onChange={(e) => setReplacementKeys((current) => ({ ...current, [c.id]: e.target.value }))}
+                              />
+                              <Button small onClick={() => replaceProviderKey(c.id)} disabled={replace.pending || !(replacementKeys[c.id] ?? "").trim()}>Replace key</Button>
+                            </div>
+                          ) : null}
+                          <Button small onClick={() => deleteProvider(c.id, c.name)} disabled={remove.pending}>Delete provider</Button>
+                          {testResults[c.id] ? <div className="hint">Last test: {testResults[c.id]}</div> : null}
+                        </div>
                       </RequireRole>
                     </td>
                   </tr>
