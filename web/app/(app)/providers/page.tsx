@@ -13,7 +13,7 @@ export default function ProvidersPage() {
   const toggle = useAction();
   const [name, setName] = useState("");
   const [kind, setKind] = useState("groq");
-  const [ref, setRef] = useState("RELAY_PROVIDER_SECRET_");
+  const [apiKey, setApiKey] = useState("");
   const [models, setModels] = useState("");
 
   async function submit(e: FormEvent) {
@@ -21,12 +21,13 @@ export default function ProvidersPage() {
     const ok = await create.run(() =>
       api("/admin/providers", {
         method: "POST",
-        body: { name, provider: kind, ...(kind === "mock" ? {} : { secret_ref: ref }), allowed_models: parseCsv(models) },
+        body: { name, provider: kind, ...(kind === "mock" ? {} : { api_key: apiKey }), allowed_models: parseCsv(models) },
       }),
     );
     if (ok) {
       setName("");
       setModels("");
+      setApiKey("");
       providers.reload();
     }
   }
@@ -38,7 +39,7 @@ export default function ProvidersPage() {
 
   return (
     <div className="stack">
-      <PageHeader title="Providers" description="Upstream model providers for this workspace. Credentials stay on the server: a provider references an environment variable by name and Relay never stores or shows its value." />
+      <PageHeader title="Providers" description="Upstream model providers for this workspace. Add your own provider API key. Relay encrypts credentials before storing them and never returns the key to the browser." />
       {create.error ? <Notice tone="danger">{create.error}</Notice> : null}
       {toggle.error ? <Notice tone="danger">{toggle.error}</Notice> : null}
       <RequireRole minimum="admin" fallback={<Notice tone="info">Your role is read-only. Adding providers needs the admin role.</Notice>}>
@@ -51,17 +52,25 @@ export default function ProvidersPage() {
                 <select id="p-kind" value={kind} onChange={(e) => setKind(e.target.value)}>
                   <option value="groq">Groq</option>
                   <option value="openrouter">OpenRouter</option>
+                  <option value="openai">OpenAI</option>
+                  <option value="gemini">Google Gemini</option>
+                  <option value="deepseek">DeepSeek</option>
+                  <option value="xai">xAI (Grok)</option>
+                  <option value="mistral">Mistral AI</option>
+                  <option value="together">Together AI</option>
+                  <option value="fireworks">Fireworks AI</option>
+                  <option value="cerebras">Cerebras</option>
                   <option value="mock">Mock (deterministic, no network)</option>
                 </select>
               </Field>
               {kind !== "mock" ? (
-                <Field label="Secret reference" htmlFor="p-ref" hint="Name of a server environment variable. Must start with RELAY_PROVIDER_SECRET_.">
-                  <input id="p-ref" type="text" required pattern="RELAY_PROVIDER_SECRET_[A-Z0-9_]{1,48}" value={ref} onChange={(e) => setRef(e.target.value)} />
+                <Field label="Provider API key" htmlFor="p-api-key" hint="Stored encrypted. It is never displayed again after saving.">
+                  <input id="p-api-key" type="password" required autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
                 </Field>
               ) : null}
               <Field label="Allowed models" htmlFor="p-models" hint="Comma separated provider model ids"><input id="p-models" type="text" required value={models} onChange={(e) => setModels(e.target.value)} /></Field>
             </div>
-            <div className="actions"><Button type="submit" variant="primary" disabled={create.pending || !name.trim() || !models.trim()}>{create.pending ? "Adding" : "Add provider"}</Button></div>
+            <div className="actions"><Button type="submit" variant="primary" disabled={create.pending || !name.trim() || !models.trim() || (kind !== "mock" && !apiKey.trim())}>{create.pending ? "Adding" : "Add provider"}</Button></div>
           </div>
         </form>
       </RequireRole>
@@ -80,7 +89,7 @@ export default function ProvidersPage() {
                       <Badge tone={statusTone(c.health)}>{c.reason ? c.reason.replaceAll("_", " ") : c.health}</Badge>
                       {c.circuit ? <div className="hint">circuit {c.circuit.replace("_", " ")}</div> : null}
                     </td>
-                    <td>{c.secret_ref ? <><span className="mono">{c.secret_ref}</span><div className="hint">{c.secret_configured ? "provisioned on server" : "not provisioned on server"}</div></> : "none needed"}</td>
+                    <td>{c.secret_configured ? "Configured (hidden)" : c.provider === "mock" ? "Not required" : "Missing"}</td>
                     <td className="mono">{c.allowed_models.join(", ")}</td>
                     <td>{formatDateTime(c.created_at)}</td>
                     <td>
