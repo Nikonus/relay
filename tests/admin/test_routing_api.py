@@ -323,6 +323,10 @@ async def test_byok_provider_key_is_encrypted_and_never_returned(
     listed = (await client.get("/admin/providers")).json()["data"]
     assert listed[0]["secret_configured"] is True
     assert BYOK_KEY not in str(listed)
+    assert "encrypted_api_key" not in str(listed)
+
+    other, _ = await env.login("other-byok@b.test", WS_B)
+    assert (await other.get("/admin/providers")).json()["data"] == []
 
 
 async def test_byok_rejects_unlisted_provider_urls(env: Env) -> None:
