@@ -325,6 +325,18 @@ async def test_byok_provider_key_is_encrypted_and_never_returned(
     assert BYOK_KEY not in str(listed)
     assert "encrypted_api_key" not in str(listed)
 
+    policy = await client.put(
+        "/admin/routing-policies/prod", json=policy_body(provider_id), headers=headers
+    )
+    assert policy.status_code == 200, policy.text
+    gateway_key = await make_key(client, headers)
+    completion = await env.anon().post(
+        "/v1/chat/completions", json=CHAT, headers=bearer(gateway_key)
+    )
+    assert completion.status_code == 200, completion.text
+    assert completion.json()["choices"][0]["message"]["content"] == "hello from B"
+    assert any(BYOK_KEY in item for item in env.seen)
+
     other, _ = await env.login("other-byok@b.test", WS_B)
     assert (await other.get("/admin/providers")).json()["data"] == []
 
