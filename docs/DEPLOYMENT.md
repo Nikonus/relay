@@ -1,8 +1,8 @@
 # Deployment guide
 
-**Status: not deployed.** Nothing in this repository has been deployed, so there is no live URL and no deployed smoke-test
-evidence. This guide describes how to do it. Verify every vendor limit, price and term on the vendor's own site first, and
-stop before enabling any paid plan.
+**Status: deployed.** Relay API is hosted on Render and the console on Vercel. The current deployment is a free-tier
+setup; real provider credentials and live provider completion tests are still required before calling it production-ready.
+Verify every vendor limit, price and term on the vendor's own site first.
 
 ## Components
 
@@ -16,8 +16,11 @@ stop before enabling any paid plan.
 ## Steps
 
 1. Provision PostgreSQL. Take a backup if it already holds data.
-2. Run `alembic upgrade head` with `RELAY_DATABASE_OWNER_URL` (a role that can create roles), then
-   `ALTER ROLE relay_app LOGIN PASSWORD '...'`.
+2. The GitHub Actions workflow **Provision Relay database** runs `alembic upgrade head` and verifies the restricted
+   `relay_app` role when a migration or the lockfile changes. Confirm that workflow succeeds and reports the expected
+   Alembic revision. For a manual Supabase SQL Editor fallback, use
+   `docs/migrations/0009_provider_byok_supabase.sql` only if the database is still at revision `0008`; do not run it
+   after Alembic has applied `0009`.
 3. Set API environment: `RELAY_KEY_PEPPER`, `RELAY_DATABASE_URL` (runtime role), `RELAY_COOKIE_SECURE=true`, and
    `RELAY_ENCRYPTION_KEY` (URL-safe base64 encoding of 32 cryptographically random bytes) before allowing BYOK
    provider setup. Optionally set `RELAY_REDIS_URL` and `RELAY_METRICS_TOKEN`. Keep the encryption key outside the
@@ -27,7 +30,8 @@ stop before enabling any paid plan.
 5. Build and run the console with `RELAY_API_URL` set. On hosts that bake rewrites at build time (for example Vercel), set it
    as a build-time variable. Keep the API reachable only through the console origin if possible.
 6. Confirm HTTPS works end to end, then set `RELAY_HSTS=true` on the API and the console.
-7. Create the first workspace, user and key with the CLI.
+7. Create a workspace through `/register`, then create a gateway key from the console. Add provider credentials in
+   **Providers**; Relay encrypts workspace BYOK keys using `RELAY_ENCRYPTION_KEY`.
 8. Smoke test (replace the host):
 
 ```bash
@@ -38,7 +42,8 @@ curl -fsS https://API_HOST/v1/chat/completions -H "Authorization: Bearer $KEY" -
   -d '{"model":"mock-small","messages":[{"role":"user","content":"ping"}]}'
 ```
 
-Record the live URL and the command output as evidence. Do not claim a deployment succeeded without them.
+The current API health endpoint is `https://relay-api-t4en.onrender.com/health/live`; the console is
+`https://relay-console-smoky.vercel.app`. Live provider completions have not yet been verified with real user keys.
 
 ## Free-tier cautions
 
