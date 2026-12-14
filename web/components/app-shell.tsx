@@ -65,11 +65,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     <SessionContext.Provider value={me}>
       <div className="shell">
         <aside className={`sidebar${open ? " open" : ""}`}>
-          <div>
-            <div className="brand">Relay</div>
-            <div className="workspace-name">{me.workspace.name}</div>
-          </div>
-          <Button
+          <div className="sidebar-header">
+            <div>
+              <div className="brand">Relay</div>
+              <div className="workspace-name">{me.workspace.name}</div>
+            </div>
+            <Button
             className="menu-toggle"
             small
             aria-label={open ? "Close navigation menu" : "Open navigation menu"}
@@ -78,7 +79,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             onClick={() => setOpen((v) => !v)}
           >
             <span className="menu-toggle-icon" aria-hidden="true">{open ? "×" : "☰"}</span>
-          </Button>
+            </Button>
+          </div>
           <nav className="nav" id="primary-nav" aria-label="Primary">
             {items.map((item) => {
               const current = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
