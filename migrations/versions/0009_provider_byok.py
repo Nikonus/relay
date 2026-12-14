@@ -2,6 +2,7 @@
 
 Revision ID: 0009
 """
+
 from __future__ import annotations
 
 from alembic import op
@@ -14,9 +15,7 @@ depends_on = None
 
 def upgrade() -> None:
     op.execute("ALTER TABLE provider_configs ADD COLUMN encrypted_api_key bytea")
-    op.execute(
-        "ALTER TABLE provider_configs DROP CONSTRAINT provider_configs_check"
-    )
+    op.execute("ALTER TABLE provider_configs DROP CONSTRAINT provider_configs_check")
     op.execute(
         """ALTER TABLE provider_configs ADD CONSTRAINT provider_configs_secret_source_check
         CHECK (
@@ -28,9 +27,7 @@ def upgrade() -> None:
           ))
         )"""
     )
-    op.execute(
-        """ALTER TABLE provider_configs DROP CONSTRAINT provider_configs_provider_check"""
-    )
+    op.execute("""ALTER TABLE provider_configs DROP CONSTRAINT provider_configs_provider_check""")
     op.execute(
         """ALTER TABLE provider_configs ADD CONSTRAINT provider_configs_provider_check
         CHECK (provider IN (
@@ -38,9 +35,7 @@ def upgrade() -> None:
           'xai', 'mistral', 'together', 'fireworks', 'cerebras'
         ))"""
     )
-    op.execute(
-        "ALTER TABLE pricing_entries DROP CONSTRAINT pricing_entries_provider_check"
-    )
+    op.execute("ALTER TABLE pricing_entries DROP CONSTRAINT pricing_entries_provider_check")
     op.execute(
         """ALTER TABLE pricing_entries ADD CONSTRAINT pricing_entries_provider_check
         CHECK (provider IN (
