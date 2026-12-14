@@ -59,10 +59,10 @@ export default function OverviewPage() {
         description="Request volume, reliability, latency and estimated cost from persisted gateway records."
         actions={
           <>
-            <label htmlFor="range" className="mono" style={{ fontFamily: "inherit" }}>
+            <label htmlFor="range" className="mono" className="font-inherit">
               Time range
             </label>
-            <select id="range" value={rangeIdx} onChange={(e) => setRangeIdx(Number(e.target.value))} style={{ width: "auto" }}>
+            <select id="range" value={rangeIdx} onChange={(e) => setRangeIdx(Number(e.target.value))} className="control-auto">
               {RANGES.map((r, i) => (
                 <option key={r.label} value={i}>
                   {r.label}
@@ -98,7 +98,7 @@ export default function OverviewPage() {
               </DataState>
             </Panel>
 
-            <div className="form-grid" style={{ alignItems: "start" }}>
+            <div className="form-grid" className="align-start">
               <Panel title="Provider health" flush>
                 {o.providers.length === 0 ? (
                   <p className="empty">No providers configured. Built-in demo aliases do not appear here.</p>
@@ -110,7 +110,7 @@ export default function OverviewPage() {
                     <tbody>
                       {o.providers.map((p) => (
                         <tr key={p.id}>
-                          <td>{p.name} <span style={{ color: "var(--text-muted)" }}>({p.provider})</span></td>
+                          <td>{p.name} <span className="text-muted">({p.provider})</span></td>
                           <td><Badge tone={statusTone(p.health)}>{p.reason ? `${p.health}: ${p.reason.replaceAll("_", " ")}` : p.health}</Badge></td>
                           <td>{p.circuit ? <Badge tone={statusTone(p.circuit)}>{p.circuit.replace("_", " ")}</Badge> : "n/a"}</td>
                         </tr>
@@ -141,11 +141,11 @@ export default function OverviewPage() {
             </div>
 
             <details className="panel">
-              <summary style={{ padding: "12px 16px" }}>Metric definitions</summary>
+              <summary className="disclosure-summary">Metric definitions</summary>
               <div className="panel-body">
                 <dl className="kv">
                   {Object.entries(o.definitions).map(([k, v]) => (
-                    <div key={k} style={{ display: "contents" }}>
+                    <div key={k} className="contents">
                       <dt className="mono">{k}</dt>
                       <dd>{v}</dd>
                     </div>
