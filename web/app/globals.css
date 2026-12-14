@@ -64,6 +64,7 @@ code, .mono { font-family: var(--font-mono); font-size: 0.875em; }
 .sidebar-footer { margin-top: auto; font-size: 0.875rem; color: var(--text-muted); display: grid; gap: var(--space-2); }
 .main { padding: var(--space-5) var(--space-6) var(--space-6); min-width: 0; }
 .menu-toggle { display: none; }
+.menu-toggle-icon { display: block; font-size: 1.35rem; line-height: 1; }
 
 .page-header { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-4); flex-wrap: wrap; margin-bottom: var(--space-5); }
 .page-header p { color: var(--text-muted); margin: var(--space-1) 0 0; max-width: 70ch; }
