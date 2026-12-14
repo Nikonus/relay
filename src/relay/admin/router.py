@@ -156,7 +156,19 @@ class PolicyBody(_Body):
 
 
 class PricingBody(_Body):
-    provider: Literal["groq", "openrouter", "mock", "openai", "gemini", "deepseek", "xai", "mistral", "together", "fireworks", "cerebras"]
+    provider: Literal[
+        "groq",
+        "openrouter",
+        "mock",
+        "openai",
+        "gemini",
+        "deepseek",
+        "xai",
+        "mistral",
+        "together",
+        "fireworks",
+        "cerebras",
+    ]
     model: str = Field(pattern=MODEL_ID)
     input_micros_per_mtok: int = Field(ge=0, le=10_000_000_000)
     output_micros_per_mtok: int = Field(ge=0, le=10_000_000_000)
