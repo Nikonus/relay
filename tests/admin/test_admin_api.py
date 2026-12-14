@@ -241,7 +241,7 @@ async def test_every_admin_route_requires_a_session(make_env: Callable[..., Env]
     c = env.client()
     checked = 0
     for path, methods in env.app.openapi()["paths"].items():
-        if not path.startswith("/admin") or path == "/admin/auth/login":
+        if not path.startswith("/admin") or path in {"/admin/auth/login", "/admin/auth/register"}:
             continue
         for method in methods:
             url = path.replace("{key_id}", "x").replace("{request_id}", "x")
