@@ -63,26 +63,28 @@ jobs:
           # Quote the password as a PostgreSQL string literal. The password is
           # supplied only through an Actions secret and is never printed.
           escaped = password.replace("'", "''")
+          if not owner_url.startswith("postgresql+asyncpg://"):
+              raise SystemExit("RELAY_DATABASE_OWNER_URL must use postgresql+asyncpg://")
           engine = create_async_engine(owner_url, pool_pre_ping=True)
 
           async def main():
-              async with engine.begin() as conn:
-                  await conn.execute(text(
-                      f"ALTER ROLE relay_app LOGIN PASSWORD '{escaped}'"
-                  ))
-                  result = await conn.execute(text(
-                      "SELECT rolcanlogin, rolsuper, rolbypassrls "
-                      "FROM pg_roles WHERE rolname = 'relay_app'"
-                  ))
-                  row = result.one()
-                  if not row.rolcanlogin or row.rolsuper or row.rolbypassrls:
-                      raise RuntimeError("relay_app role does not meet least-privilege checks")
-                  print("relay_app role verified: LOGIN enabled; SUPERUSER and BYPASSRLS disabled")
+              try:
+                  async with engine.begin() as conn:
+                      await conn.execute(text(
+                          f"ALTER ROLE relay_app LOGIN PASSWORD '{escaped}'"
+                      ))
+                      result = await conn.execute(text(
+                          "SELECT rolcanlogin, rolsuper, rolbypassrls "
+                          "FROM pg_roles WHERE rolname = 'relay_app'"
+                      ))
+                      row = result.one()
+                      if not row.rolcanlogin or row.rolsuper or row.rolbypassrls:
+                          raise RuntimeError("relay_app role does not meet least-privilege checks")
+                      print("relay_app role verified: LOGIN enabled; SUPERUSER and BYPASSRLS disabled")
+              finally:
+                  await engine.dispose()
 
-          try:
-              asyncio.run(main())
-          finally:
-              asyncio.run(engine.dispose())
+          asyncio.run(main())
           PY
 
       - name: Report migration revision
@@ -97,11 +99,11 @@ jobs:
 
           engine = create_async_engine(os.environ["RELAY_DATABASE_OWNER_URL"])
           async def main():
-              async with engine.connect() as conn:
-                  result = await conn.execute(text("SELECT version_num FROM alembic_version"))
-                  print("Database migration revision:", result.scalar_one())
-          try:
-              asyncio.run(main())
-          finally:
-              asyncio.run(engine.dispose())
+              try:
+                  async with engine.connect() as conn:
+                      result = await conn.execute(text("SELECT version_num FROM alembic_version"))
+                      print("Database migration revision:", result.scalar_one())
+              finally:
+                  await engine.dispose()
+          asyncio.run(main())
           PY
