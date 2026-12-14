@@ -88,7 +88,7 @@ For the deeper design, see [Architecture](docs/ARCHITECTURE.md) and the [Archite
 - Docker Engine and Docker Compose **or** Python 3.11+ and Node.js for the console.
 - PostgreSQL 16.
 - Redis is optional for local single-process rate-limit counters.
-- Provider credentials are optional when using the built-in mock provider.
+- Provider credentials are optional when using the built-in mock provider. For dashboard BYOK, configure `RELAY_ENCRYPTION_KEY` as a URL-safe base64 encoding of 32 random bytes.
 
 ### Docker Compose
 
@@ -174,14 +174,20 @@ For complete environment and production deployment guidance, read [docs/DEPLOYME
 
 ## Connect a real provider
 
-Relay does not ask you to paste provider secrets into the dashboard.
+The dashboard supports workspace-owned API credentials (BYOK). Configure `RELAY_ENCRYPTION_KEY` on the API service
+before users add credentials. The key must be a URL-safe base64 encoding of 32 random bytes, must not be committed, and
+must be backed up securely. Losing it makes saved provider credentials unrecoverable.
 
-1. Configure a server-side environment variable such as `RELAY_PROVIDER_SECRET_GROQ_MAIN`.
-2. In **Providers**, add a provider that references that variable name.
-3. In **Routing**, create a model alias and point it to an allowed provider model.
-4. In **Pricing**, enter the published rates with their source URL and effective date.
+Initial catalog: OpenAI, Google Gemini, DeepSeek, xAI (Grok), Mistral AI, Together AI, Fireworks AI, Cerebras, Groq,
+and OpenRouter. In **Providers**, choose a provider, enter its API key and allowed model IDs. Relay encrypts the key
+before database storage. Arbitrary provider URLs are deliberately not accepted. Claude/Anthropic native API support is
+not part of this first batch.
 
-Provider adapters are currently tested with mocked transports; a live provider smoke test has not been run in this repository. Check each provider's current limits and data-use terms before sending real traffic.
+In **Routing**, create a model alias and point it to an allowed provider model. In **Pricing**, enter the published rates
+with their source URL and effective date. The shared adapter currently implements the supported OpenAI-compatible
+chat-completions subset; provider-specific features and parameter differences are not implied. Provider adapters are
+tested with mocked transports; live smoke tests against paid/free provider accounts remain outstanding. Check each
+provider's current limits and data-use terms before sending real traffic.
 
 ## Quality checks
 
@@ -210,7 +216,7 @@ A passing test suite demonstrates only the behavior covered by those tests. It i
 ## Security and privacy
 
 - Gateway API keys are stored as hashes; the key is shown only when created.
-- Provider credentials are referenced by environment-variable name rather than stored or displayed by the console.
+- Workspace BYOK provider credentials are encrypted with an application-managed Fernet key before database storage and are never returned by the API; legacy environment-variable references remain supported.
 - PostgreSQL row-level security enforces workspace isolation at the database layer.
 - Request and usage records are redacted; prompts and completions are not stored in ordinary request logs.
 - Benchmark prompts are user-authored datasets. Captured benchmark outputs are retained only when explicitly selected for a run.
@@ -223,7 +229,7 @@ Relay is a substantial engineering project, but it should not be mistaken for a 
 
 - **Deployment:** no live deployment URL is currently claimed by this repository.
 - **Security:** no independent security audit has been completed.
-- **Provider verification:** Groq and OpenRouter adapters use mocked transports; live provider verification remains outstanding.
+- **Provider verification:** the catalog uses a shared OpenAI-compatible transport and mocked tests; live verification for each provider remains outstanding.
 - **Browser verification:** the console has been type-checked, unit-tested, built, and exercised over HTTP, but not validated through a real-browser end-to-end suite.
 - **Scaling:** concurrency limits and circuit-breaker state are per process; global multi-instance behavior needs distributed implementations.
 - **Streaming:** plain chat deltas are supported; tool calls, multiple choices, resumable streams, and streaming in the console playground are not implemented.
