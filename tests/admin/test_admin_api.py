@@ -673,3 +673,41 @@ async def test_admin_responses_carry_security_headers(make_env: Callable[..., En
     assert r.headers["cache-control"] == "no-store"
     assert r.headers["x-content-type-options"] == "nosniff"
     assert r.headers["x-request-id"].startswith("req_")
+
+# ---- public registration -------------------------------------------------------
+
+
+async def test_public_registration_creates_an_isolated_owner_workspace(
+    make_env: Callable[..., Env],
+) -> None:
+    env = make_env()
+    c = env.client()
+    response = await c.post(
+        "/admin/auth/register",
+        json={
+            "email": "new-user@example.com",
+            "password": "correct-horse-battery-2",
+            "workspace_name": "New User Workspace",
+        },
+    )
+    assert response.status_code == 201, response.text
+    data = response.json()
+    assert data["user"]["email"] == "new-user@example.com"
+    assert data["role"] == "owner"
+    assert data["workspace_id"].startswith("ws_")
+    assert "set-cookie" in response.headers
+    assert "password_hash" not in response.text and "correct-horse" not in response.text
+    me = await c.get("/admin/me")
+    assert me.status_code == 200
+    assert me.json()["workspace_id"] == data["workspace_id"]
+
+    duplicate = await env.client().post(
+        "/admin/auth/register",
+        json={
+            "email": "NEW-USER@example.com",
+            "password": "correct-horse-battery-3",
+            "workspace_name": "Duplicate Workspace",
+        },
+    )
+    assert duplicate.status_code == 409
+
