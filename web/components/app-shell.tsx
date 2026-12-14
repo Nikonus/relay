@@ -69,8 +69,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="brand">Relay</div>
             <div className="workspace-name">{me.workspace.name}</div>
           </div>
-          <Button className="menu-toggle" small aria-expanded={open} aria-controls="primary-nav" onClick={() => setOpen((v) => !v)}>
-            Menu
+          <Button
+            className="menu-toggle"
+            small
+            aria-label={open ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={open}
+            aria-controls="primary-nav"
+            onClick={() => setOpen((v) => !v)}
+          >
+            <span className="menu-toggle-icon" aria-hidden="true">{open ? "×" : "☰"}</span>
           </Button>
           <nav className="nav" id="primary-nav" aria-label="Primary">
             {items.map((item) => {
