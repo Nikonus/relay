@@ -26,6 +26,7 @@ class ProviderConfig:
     secret_ref: str | None
     status: str
     allowed_models: tuple[str, ...]
+    encrypted_api_key: bytes | None
     created_at: datetime
 
 
@@ -62,6 +63,7 @@ def _config(row: Any) -> ProviderConfig:
         m["secret_ref"],
         m["status"],
         tuple(m["allowed_models"]),
+        m["encrypted_api_key"],
         m["created_at"],
     )
 
@@ -88,7 +90,7 @@ def _policy(row: Any) -> StoredPolicy:
     )
 
 
-_CONFIG_COLS = "id, workspace_id, name, provider, secret_ref, status, allowed_models, created_at"
+_CONFIG_COLS = "id, workspace_id, name, provider, secret_ref, status, allowed_models, encrypted_api_key, created_at"
 _POLICY_COLS = (
     "id, workspace_id, alias, version, is_active, routes, max_attempts, max_retries_per_target, "
     "total_deadline_s, per_attempt_timeout_s, fallback_on_auth_failure, created_by, created_at"
@@ -100,7 +102,7 @@ class RoutingStore:
         self._db = db
 
     async def create_provider(
-        self, workspace_id: str, name: str, provider: str, secret_ref: str | None, models: list[str]
+        self, workspace_id: str, name: str, provider: str, secret_ref: str | None, models: list[str], encrypted_api_key: bytes | None = None
     ) -> ProviderConfig:
         config_id = f"prv_{secrets.token_hex(8)}"
         try:
@@ -109,8 +111,8 @@ class RoutingStore:
                     row = (
                         await conn.execute(
                             text(
-                                f"INSERT INTO provider_configs (id, workspace_id, name, provider, secret_ref, allowed_models) "
-                                f"VALUES (:id, :w, :n, :p, :s, :m) RETURNING {_CONFIG_COLS}"
+                                f"INSERT INTO provider_configs (id, workspace_id, name, provider, secret_ref, allowed_models, encrypted_api_key) "
+                                f"VALUES (:id, :w, :n, :p, :s, :m, :e) RETURNING {_CONFIG_COLS}"
                             ),
                             {
                                 "id": config_id,
@@ -119,6 +121,7 @@ class RoutingStore:
                                 "p": provider,
                                 "s": secret_ref,
                                 "m": models,
+                                "e": encrypted_api_key,
                             },
                         )
                     ).one()
