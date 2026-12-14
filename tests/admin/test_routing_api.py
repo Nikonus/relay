@@ -317,7 +317,7 @@ async def test_byok_provider_key_is_encrypted_and_never_returned(
 
     stored = await owner_scalar(
         owner, "SELECT encode(encrypted_api_key, 'hex') FROM provider_configs WHERE id = :id",
-        {"id": provider_id},
+        provider_id=provider_id,
     )
     assert stored and BYOK_KEY not in str(stored)
     listed = (await client.get("/admin/providers")).json()["data"]
