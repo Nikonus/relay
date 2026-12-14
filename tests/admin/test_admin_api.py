@@ -757,4 +757,3 @@ async def test_two_public_signups_cannot_access_each_others_workspace_data(
         f"/admin/api-keys/{second_key['id']}/revoke", headers=h(first_csrf)
     )
     assert cross_workspace_revoke.status_code == 404
-
