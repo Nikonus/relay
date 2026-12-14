@@ -168,3 +168,18 @@ details > summary { cursor: pointer; font-weight: 600; }
   .panel-flush table { min-width: 680px; }
   .form-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+
+/* Shared utility classes for consistent page presentation. */
+.font-inherit { font-family: inherit; }
+.control-auto { width: auto; }
+.align-start { align-items: start; }
+.align-end { align-self: end; }
+.text-muted { color: var(--text-muted); }
+.disclosure-summary { padding: var(--space-3) var(--space-4); }
+.contents { display: contents; }
+.label { font-weight: 600; font-size: 0.875rem; }
+.preformatted { white-space: pre-wrap; margin: 0; }
+.details-spaced { margin-top: var(--space-3); }
+.font-normal { font-weight: 400; }
+.fieldset-reset { border: 0; padding: 0; margin: 0; min-width: 0; }
