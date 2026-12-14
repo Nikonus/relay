@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: relay-api
+    runtime: python
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: pip install -r requirements.lock && pip install --no-deps .
+    startCommand: uvicorn --factory relay.main:build_app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health/live
+    autoDeploy: true
+    envVars:
+      - key: RELAY_ENV
+        value: production
+      - key: RELAY_COOKIE_SECURE
+        value: "true"
+      - key: RELAY_KEY_PEPPER
+        sync: false
+      - key: RELAY_DATABASE_URL
+        sync: false
+      - key: RELAY_REDIS_URL
+        sync: false
+      - key: RELAY_PROVIDER_SECRET_GROQ_MAIN
+        sync: false
