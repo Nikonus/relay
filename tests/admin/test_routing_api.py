@@ -38,6 +38,8 @@ PEPPER = SecretStr("r" * 40)
 PW = "correct-horse-battery-1"
 REF_A, REF_B = "RELAY_PROVIDER_SECRET_GROQ_A", "RELAY_PROVIDER_SECRET_GROQ_B"
 SECRETS = {REF_A: "key-primary-AAAA", REF_B: "key-secondary-BBBB"}
+ENCRYPTION_KEY = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+BYOK_KEY = "sk-test-byok-secret-never-return-this"
 MODEL = "llama-test"
 CHAT = {"model": "prod", "messages": [{"role": "user", "content": "private zebra"}]}
 
@@ -111,7 +113,7 @@ async def env(db: Database, owner: AsyncEngine) -> AsyncIterator[Env]:
     http = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url=DEFAULT_BASE_URL)
     clock = Clock()
     settings = Settings(
-        key_pepper=PEPPER, cookie_secure=False, login_ip_limit=1000, login_account_limit=1000
+        key_pepper=PEPPER, encryption_key=SecretStr(ENCRYPTION_KEY), cookie_secure=False, login_ip_limit=1000, login_account_limit=1000
     )
     keys = ApiKeyService(SqlKeyRepository(db), PEPPER)
     resolver = DbRoutingResolver(
@@ -120,6 +122,7 @@ async def env(db: Database, owner: AsyncEngine) -> AsyncIterator[Env]:
         static_aliases={"mock-small": ModelAlias("mock-small", (Target("mock", "mock-small"),))},
         http=http,
         secret_lookup=secrets.get,
+        encryption_key=ENCRYPTION_KEY,
         clock=clock,
     )
     pricing_cache = PricingCache(PricingStore(db))
@@ -291,6 +294,51 @@ async def test_missing_secret_is_reported_and_alias_not_served(env: Env) -> None
     assert p["reason"] == "secret_not_provisioned"
     r = await env.anon().post("/v1/chat/completions", json=CHAT, headers=bearer(key))
     assert (r.status_code, r.json()["error"]["code"]) == (404, "model_not_found")
+
+
+async def test_byok_provider_key_is_encrypted_and_never_returned(
+    env: Env, owner: AsyncEngine
+) -> None:
+    client, headers = await env.login("byok@a.test", WS_A)
+    response = await client.post(
+        "/admin/providers",
+        json={
+            "name": "My OpenAI",
+            "provider": "openai",
+            "api_key": BYOK_KEY,
+            "allowed_models": [MODEL],
+        },
+        headers=headers,
+    )
+    assert response.status_code == 201, response.text
+    provider_id = response.json()["id"]
+    assert BYOK_KEY not in response.text
+    assert response.json()["secret_configured"] is True
+
+    stored = await owner_scalar(
+        owner, "SELECT encode(encrypted_api_key, 'hex') FROM provider_configs WHERE id = :id",
+        {"id": provider_id},
+    )
+    assert stored and BYOK_KEY not in str(stored)
+    listed = (await client.get("/admin/providers")).json()["data"]
+    assert listed[0]["secret_configured"] is True
+    assert BYOK_KEY not in str(listed)
+
+
+async def test_byok_rejects_unlisted_provider_urls(env: Env) -> None:
+    client, headers = await env.login("byok-validation@a.test", WS_A)
+    invalid = await client.post(
+        "/admin/providers",
+        json={
+            "name": "Bad URL",
+            "provider": "custom",
+            "api_key": BYOK_KEY,
+            "allowed_models": [MODEL],
+            "base_url": "http://127.0.0.1:5432",
+        },
+        headers=headers,
+    )
+    assert invalid.status_code == 400
 
 
 # ---- routing policies ---------------------------------------------------------
