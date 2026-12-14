@@ -47,7 +47,7 @@ export default function RegisterPage() {
           <div className="panel-body stack-sm">
             {error ? <Notice tone="danger">{error}</Notice> : null}
             <Field label="Workspace name" htmlFor="workspace">
-              <input id="workspace" autoComplete="organization" required minLength={2} maxLength={80} value={workspace} onChange={(e) => setWorkspace(e.target.value)} />
+              <input id="workspace" type="text" autoComplete="organization" required minLength={2} maxLength={80} value={workspace} onChange={(e) => setWorkspace(e.target.value)} />
             </Field>
             <Field label="Email" htmlFor="email">
               <input id="email" type="email" autoComplete="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />
