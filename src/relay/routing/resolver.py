@@ -17,6 +17,9 @@ from pydantic import SecretStr
 
 from relay.policy.concurrency import ConcurrencyLimiter
 from relay.providers.base import ProviderAdapter
+from relay.providers.catalog import PROVIDERS
+from relay.providers.compatible import CatalogCompatAdapter
+from relay.providers.credentials import CredentialEncryptionError, decrypt_credential
 from relay.providers.groq import GroqAdapter
 from relay.providers.mock import MockAdapter
 from relay.providers.openrouter import OpenRouterAdapter
@@ -32,12 +35,23 @@ def build_adapter(
     config: ProviderConfig,
     secret_lookup: Callable[[str], str | None],
     http: httpx.AsyncClient | None,
+    encryption_key: str | None = None,
 ) -> ProviderAdapter | None:
     """None when the adapter cannot be built (disabled, or its secret is not provisioned)."""
     if config.status != "active":
         return None
     if config.provider == "mock":
         return MockAdapter(models=config.allowed_models, name="mock")
+    if config.encrypted_api_key is not None:
+        try:
+            secret = decrypt_credential(config.encrypted_api_key, encryption_key)
+        except CredentialEncryptionError:
+            return None
+        if config.provider in PROVIDERS:
+            return CatalogCompatAdapter(
+                config.provider, SecretStr(secret), allowed_models=config.allowed_models, client=http
+            )
+        return None
     kinds = {"groq": GroqAdapter, "openrouter": OpenRouterAdapter}
     if config.provider in kinds and config.secret_ref:
         secret = secret_lookup(config.secret_ref)
@@ -60,6 +74,7 @@ class DbRoutingResolver:
         breakers: BreakerRegistry | None = None,
         http: httpx.AsyncClient | None = None,
         secret_lookup: Callable[[str], str | None] = os.environ.get,
+        encryption_key: str | None = None,
         ttl_s: float = DEFAULT_TTL_S,
         clock: Callable[[], float] = time.monotonic,
         limiter: ConcurrencyLimiter | None = None,
@@ -74,6 +89,7 @@ class DbRoutingResolver:
         self._breakers = breakers or BreakerRegistry()
         self._http = http
         self._secret_lookup = secret_lookup
+        self._encryption_key = encryption_key
         self._ttl_s = ttl_s
         self._clock = clock
         self._cache: dict[str, tuple[float, RoutingEngine]] = {}
@@ -98,7 +114,7 @@ class DbRoutingResolver:
 
         adapters: dict[str, ProviderAdapter] = dict(self._static_adapters)
         for config in configs.values():
-            adapter = build_adapter(config, self._secret_lookup, self._http)
+            adapter = build_adapter(config, self._secret_lookup, self._http, self._encryption_key)
             if adapter is not None:
                 adapters[config.id] = adapter
 
