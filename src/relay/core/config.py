@@ -15,6 +15,7 @@ class Settings(BaseSettings):
 
     env: Literal["development", "production"] = "development"
     key_pepper: SecretStr
+    encryption_key: SecretStr | None = None  # required only for user-supplied provider credentials
     cors_origins: list[str] = []
     docs_enabled: bool = False
     hsts: bool = False  # enable only once HTTPS is confirmed end to end
