@@ -2,6 +2,7 @@
 
 No user-controlled URL is accepted here; this prevents SSRF through provider setup.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -17,7 +18,9 @@ class ProviderDefinition:
 
 PROVIDERS: dict[str, ProviderDefinition] = {
     "groq": ProviderDefinition("groq", "Groq", "https://api.groq.com/openai/v1"),
-    "openrouter": ProviderDefinition("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "key"),
+    "openrouter": ProviderDefinition(
+        "openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "key"
+    ),
     "openai": ProviderDefinition("openai", "OpenAI", "https://api.openai.com/v1"),
     "gemini": ProviderDefinition(
         "gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai"
