@@ -120,8 +120,8 @@ export default function RequestsPage() {
             <div className="panel-body stack-sm">
               {moreError ? <ErrorState error={moreError} onRetry={loadMore} /> : null}
               <div className="actions">
-                {cursor ? <Button onClick={loadMore} disabled={more}>{more ? "Loading" : "Load more"}</Button> : <span className="hint">End of results.</span>}
-                <span className="hint">Showing {rows.length} request(s).</span>
+                {cursor ? <Button onClick={loadMore} disabled={more}>{more ? "Loading" : "Load more"}</Button> : <span className="hint">End of results. Showing {rows.length}.</span>}
+                {cursor ? <span className="hint">Showing {rows.length} request(s).</span> : null}
               </div>
             </div>
           </>
