@@ -39,7 +39,7 @@ export default function RegisterPage() {
       <div className="login-card stack">
         <div>
           <h1>Create your Relay workspace</h1>
-          <p style={{ color: "var(--text-muted)" }}>
+          <p className="text-muted">
             Sign up directly. Your account gets its own isolated workspace.
           </p>
         </div>
@@ -60,7 +60,7 @@ export default function RegisterPage() {
             </Button>
           </div>
         </form>
-        <p style={{ color: "var(--text-muted)", fontSize: "0.875rem" }}>
+        <p className="text-muted text-sm">
           Already have an account? <Link href="/login">Sign in</Link>. By creating an account, you agree to the <Link href="/terms">terms</Link> and acknowledge the <Link href="/privacy">privacy notice</Link>.
         </p>
       </div>
