@@ -342,9 +342,7 @@ async def test_byok_provider_key_is_encrypted_and_never_returned(
     )
     assert replaced.status_code == 200, replaced.text
     assert replacement_key not in replaced.text
-    test_after_rotation = await client.post(
-        f"/admin/providers/{provider_id}/test", headers=headers
-    )
+    test_after_rotation = await client.post(f"/admin/providers/{provider_id}/test", headers=headers)
     assert test_after_rotation.status_code == 200
     assert any(replacement_key in item for item in env.seen)
 
