@@ -18,8 +18,11 @@ stop before enabling any paid plan.
 1. Provision PostgreSQL. Take a backup if it already holds data.
 2. Run `alembic upgrade head` with `RELAY_DATABASE_OWNER_URL` (a role that can create roles), then
    `ALTER ROLE relay_app LOGIN PASSWORD '...'`.
-3. Set API environment: `RELAY_KEY_PEPPER`, `RELAY_DATABASE_URL` (runtime role), `RELAY_COOKIE_SECURE=true`, optional
-   `RELAY_REDIS_URL`, `RELAY_METRICS_TOKEN`, provider secrets as `RELAY_PROVIDER_SECRET_*`.
+3. Set API environment: `RELAY_KEY_PEPPER`, `RELAY_DATABASE_URL` (runtime role), `RELAY_COOKIE_SECURE=true`, and
+   `RELAY_ENCRYPTION_KEY` (URL-safe base64 encoding of 32 cryptographically random bytes) before allowing BYOK
+   provider setup. Optionally set `RELAY_REDIS_URL` and `RELAY_METRICS_TOKEN`. Keep the encryption key outside the
+   database and source repository; back it up securely. Losing or rotating it without re-encrypting stored credentials
+   makes existing provider keys undecryptable.
 4. Start the API: `uvicorn --factory relay.main:build_app --host 0.0.0.0 --port 8000`.
 5. Build and run the console with `RELAY_API_URL` set. On hosts that bake rewrites at build time (for example Vercel), set it
    as a build-time variable. Keep the API reachable only through the console origin if possible.
