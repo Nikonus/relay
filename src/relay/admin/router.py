@@ -121,7 +121,19 @@ MODEL_ID = r"^[A-Za-z0-9._:/-]{1,128}$"
 
 class ProviderBody(_Body):
     name: str = Field(min_length=1, max_length=64)
-    provider: Literal["groq", "openrouter", "mock", "openai", "gemini", "deepseek", "xai", "mistral", "together", "fireworks", "cerebras"]
+    provider: Literal[
+        "groq",
+        "openrouter",
+        "mock",
+        "openai",
+        "gemini",
+        "deepseek",
+        "xai",
+        "mistral",
+        "together",
+        "fireworks",
+        "cerebras",
+    ]
     secret_ref: str | None = Field(default=None, pattern=SECRET_REF_PATTERN)
     api_key: str | None = Field(default=None, min_length=1, max_length=4096)
     allowed_models: list[Annotated[str, Field(pattern=MODEL_ID)]] = Field(
@@ -498,7 +510,11 @@ def build_admin_router(
             "provider": c.provider,
             "status": c.status,
             "secret_ref": c.secret_ref,  # the variable NAME; its value is never exposed
-            "secret_configured": (resolver.secret_present(c.secret_ref) if c.secret_ref else c.encrypted_api_key is not None),
+            "secret_configured": (
+                resolver.secret_present(c.secret_ref)
+                if c.secret_ref
+                else c.encrypted_api_key is not None
+            ),
             "allowed_models": list(c.allowed_models),
             "created_at": c.created_at,
             **runtime,
