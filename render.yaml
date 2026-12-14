@@ -18,5 +18,3 @@ services:
         sync: false
       - key: RELAY_DATABASE_URL
         sync: false
-      - key: RELAY_REDIS_URL
-        sync: false
