@@ -33,6 +33,8 @@ from relay.policy.models import (
 )
 from relay.policy.pricing import PricingCache, PricingEntry, PricingStore
 from relay.providers.types import CompletionRequest, Message, Role
+from relay.providers.catalog import provider_options
+from relay.providers.credentials import CredentialEncryptionError, encrypt_credential
 from relay.routing.models import RoutingPolicy
 from relay.routing.resolver import DbRoutingResolver
 from relay.routing.store import (
@@ -119,8 +121,9 @@ MODEL_ID = r"^[A-Za-z0-9._:/-]{1,128}$"
 
 class ProviderBody(_Body):
     name: str = Field(min_length=1, max_length=64)
-    provider: Literal["groq", "openrouter", "mock"]
+    provider: Literal["groq", "openrouter", "mock", "openai", "gemini", "deepseek", "xai", "mistral", "together", "fireworks", "cerebras"]
     secret_ref: str | None = Field(default=None, pattern=SECRET_REF_PATTERN)
+    api_key: str | None = Field(default=None, min_length=1, max_length=4096)
     allowed_models: list[Annotated[str, Field(pattern=MODEL_ID)]] = Field(
         min_length=1, max_length=50
     )
@@ -141,7 +144,7 @@ class PolicyBody(_Body):
 
 
 class PricingBody(_Body):
-    provider: Literal["groq", "openrouter", "mock"]
+    provider: Literal["groq", "openrouter", "mock", "openai", "gemini", "deepseek", "xai", "mistral", "together", "fireworks", "cerebras"]
     model: str = Field(pattern=MODEL_ID)
     input_micros_per_mtok: int = Field(ge=0, le=10_000_000_000)
     output_micros_per_mtok: int = Field(ge=0, le=10_000_000_000)
@@ -495,7 +498,7 @@ def build_admin_router(
             "provider": c.provider,
             "status": c.status,
             "secret_ref": c.secret_ref,  # the variable NAME; its value is never exposed
-            "secret_configured": resolver.secret_present(c.secret_ref) if c.secret_ref else None,
+            "secret_configured": (resolver.secret_present(c.secret_ref) if c.secret_ref else c.encrypted_api_key is not None),
             "allowed_models": list(c.allowed_models),
             "created_at": c.created_at,
             **runtime,
@@ -513,6 +516,10 @@ def build_admin_router(
         resolver.invalidate(workspace_id)
         provider_cache.pop(workspace_id, None)
 
+    @router.get("/providers/catalog")
+    async def provider_catalog(principal: SessionPrincipal = Depends(viewer)) -> JSONResponse:
+        return _json({"data": provider_options()})
+
     @router.get("/providers")
     async def providers(principal: SessionPrincipal = Depends(viewer)) -> JSONResponse:
         configs = await routing_store.list_providers(principal.workspace_id)
@@ -523,10 +530,22 @@ def build_admin_router(
     async def create_provider(
         body: ProviderBody, request: Request, principal: SessionPrincipal = Depends(admin)
     ) -> JSONResponse:
-        if (body.provider == "mock") != (body.secret_ref is None):
-            raise ApiError(
-                "invalid_request", 400
-            )  # groq needs a secret_ref; mock must not have one
+        is_mock = body.provider == "mock"
+        has_legacy_ref = body.secret_ref is not None
+        has_api_key = body.api_key is not None
+        if (is_mock and (has_legacy_ref or has_api_key)) or (
+            not is_mock and has_legacy_ref == has_api_key
+        ):
+            raise ApiError("invalid_request", 400)
+        encrypted_key = None
+        if has_api_key:
+            try:
+                encryption_key = (
+                    settings.encryption_key.get_secret_value() if settings.encryption_key else None
+                )
+                encrypted_key = encrypt_credential(body.api_key or "", encryption_key)
+            except CredentialEncryptionError:
+                raise ApiError("service_unavailable", 503) from None
         try:
             config = await routing_store.create_provider(
                 principal.workspace_id,
@@ -534,6 +553,7 @@ def build_admin_router(
                 body.provider,
                 body.secret_ref,
                 body.allowed_models,
+                encrypted_api_key=encrypted_key,
             )
         except DuplicateNameError:
             raise ApiError("name_conflict", 409) from None
