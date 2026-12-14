@@ -77,7 +77,7 @@ class LoginBody(_Body):
 
 
 class RegisterBody(_Body):
-    email: str = Field(max_length=254, pattern=r"^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+    email: str = Field(max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     password: str = Field(min_length=12, max_length=256)
     workspace_name: str = Field(min_length=2, max_length=80)
 
