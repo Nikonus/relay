@@ -674,6 +674,8 @@ async def test_admin_responses_carry_security_headers(make_env: Callable[..., En
     assert r.headers["x-content-type-options"] == "nosniff"
     assert r.headers["x-request-id"].startswith("req_")
 
+
+
 # ---- public registration -------------------------------------------------------
 
 
@@ -710,4 +712,3 @@ async def test_public_registration_creates_an_isolated_owner_workspace(
         },
     )
     assert duplicate.status_code == 409
-
