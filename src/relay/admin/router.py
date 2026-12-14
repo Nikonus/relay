@@ -12,7 +12,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from sqlalchemy.exc import IntegrityError
 
 from relay.admin.security import digest, digests_match, hash_password, new_token
@@ -135,7 +135,7 @@ class ProviderBody(_Body):
         "cerebras",
     ]
     secret_ref: str | None = Field(default=None, pattern=SECRET_REF_PATTERN)
-    api_key: str | None = Field(default=None, min_length=1, max_length=4096)
+    api_key: SecretStr | None = Field(default=None, min_length=1, max_length=4096)
     allowed_models: list[Annotated[str, Field(pattern=MODEL_ID)]] = Field(
         min_length=1, max_length=50
     )
@@ -559,7 +559,9 @@ def build_admin_router(
                 encryption_key = (
                     settings.encryption_key.get_secret_value() if settings.encryption_key else None
                 )
-                encrypted_key = encrypt_credential(body.api_key or "", encryption_key)
+                encrypted_key = encrypt_credential(
+                    body.api_key.get_secret_value() if body.api_key else "", encryption_key
+                )
             except CredentialEncryptionError:
                 raise ApiError("service_unavailable", 503) from None
         try:
