@@ -2,6 +2,7 @@
 
 Revision ID: 0010
 """
+
 from __future__ import annotations
 
 from alembic import op
