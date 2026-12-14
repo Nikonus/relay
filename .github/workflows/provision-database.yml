@@ -2,6 +2,12 @@ name: Provision Relay database
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "migrations/**"
+      - "requirements.lock"
+      - ".github/workflows/provision-database.yml"
 
 permissions:
   contents: read
