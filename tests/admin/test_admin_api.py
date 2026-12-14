@@ -711,3 +711,50 @@ async def test_public_registration_creates_an_isolated_owner_workspace(
         },
     )
     assert duplicate.status_code == 409
+
+
+async def test_two_public_signups_cannot_access_each_others_workspace_data(
+    make_env: Callable[..., Env],
+) -> None:
+    env = make_env()
+
+    async def register(email: str, workspace_name: str) -> tuple[Any, str]:
+        client = env.client()
+        response = await client.post(
+            "/admin/auth/register",
+            json={
+                "email": email,
+                "password": "correct-horse-battery-2",
+                "workspace_name": workspace_name,
+            },
+        )
+        assert response.status_code == 201, response.text
+        return client, response.json()["csrf_token"]
+
+    first, first_csrf = await register("first-owner@example.com", "First Workspace")
+    second, second_csrf = await register("second-owner@example.com", "Second Workspace")
+
+    first_me = (await first.get("/admin/me")).json()
+    second_me = (await second.get("/admin/me")).json()
+    assert first_me["workspace_id"] != second_me["workspace_id"]
+
+    first_key_response = await first.post(
+        "/admin/api-keys", json={"name": "first-only"}, headers=h(first_csrf)
+    )
+    second_key_response = await second.post(
+        "/admin/api-keys", json={"name": "second-only"}, headers=h(second_csrf)
+    )
+    assert first_key_response.status_code == second_key_response.status_code == 201
+    first_key = first_key_response.json()
+    second_key = second_key_response.json()
+
+    first_keys = (await first.get("/admin/api-keys")).json()["data"]
+    second_keys = (await second.get("/admin/api-keys")).json()["data"]
+    assert [item["id"] for item in first_keys] == [first_key["id"]]
+    assert [item["id"] for item in second_keys] == [second_key["id"]]
+
+    cross_workspace_revoke = await first.post(
+        f"/admin/api-keys/{second_key['id']}/revoke", headers=h(first_csrf)
+    )
+    assert cross_workspace_revoke.status_code == 404
+
