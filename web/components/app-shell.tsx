@@ -104,7 +104,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </aside>
         <main className="main" id="main">
           {me.workspace.is_demo ? (
-            <div style={{ marginBottom: 16 }}>
+            <div className="demo-notice">
               <Notice tone="warning">
                 This is a demo workspace. Usage records here are synthetic sample data, not real traffic.
               </Notice>
