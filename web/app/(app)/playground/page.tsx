@@ -126,7 +126,7 @@ export default function PlaygroundPage() {
       {result ? (
         <div className="stack" aria-live="polite">
           <Panel title="Response" actions={<Badge tone="success">{result.finish_reason}</Badge>}>
-            <p style={{ whiteSpace: "pre-wrap", margin: 0 }}>{result.output || "(empty response)"}</p>
+            <p className="preformatted">{result.output || "(empty response)"}</p>
           </Panel>
           <div className="stats">
             <Stat label="Provider" value={result.provider} note={result.provider_model} />
