@@ -183,3 +183,5 @@ details > summary { cursor: pointer; font-weight: 600; }
 .details-spaced { margin-top: var(--space-3); }
 .font-normal { font-weight: 400; }
 .fieldset-reset { border: 0; padding: 0; margin: 0; min-width: 0; }
+
+.demo-notice { margin-bottom: var(--space-4); }
