@@ -41,7 +41,7 @@ export default function UsagePage() {
           <Field label="Time range" htmlFor="u-range"><select id="u-range" value={hours} onChange={(e) => setHours(Number(e.target.value))}>{RANGES.map((r) => <option key={r.hours} value={r.hours}>{r.label}</option>)}</select></Field>
           <Field label="Bucket" htmlFor="u-bucket"><select id="u-bucket" value={bucket} onChange={(e) => setBucket(e.target.value)}><option value="day">Day</option><option value="hour">Hour</option></select></Field>
           <Field label="Group by" htmlFor="u-group"><select id="u-group" value={groupBy} onChange={(e) => setGroupBy(e.target.value)}><option value="none">Nothing</option><option value="provider">Provider</option><option value="model">Model</option><option value="key">API key</option></select></Field>
-          <div className="actions" style={{ alignSelf: "end" }}><Button onClick={() => setNonce((n) => n + 1)}>Refresh</Button></div>
+          <div className="actions" className="align-end"><Button onClick={() => setNonce((n) => n + 1)}>Refresh</Button></div>
         </div>
       </Panel>
       {bucket === "hour" && hours > 168 ? <Notice tone="warning">Hourly buckets over long ranges produce many rows. Use daily buckets for ranges beyond 7 days.</Notice> : null}
