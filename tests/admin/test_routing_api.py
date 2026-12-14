@@ -330,6 +330,24 @@ async def test_byok_provider_key_is_encrypted_and_never_returned(
     assert BYOK_KEY not in str(listed)
     assert "encrypted_api_key" not in str(listed)
 
+    test_result = await client.post(f"/admin/providers/{provider_id}/test", headers=headers)
+    assert test_result.status_code == 200, test_result.text
+    assert test_result.json()["health"] == "healthy"
+
+    replacement_key = "sk-test-byok-replacement"
+    replaced = await client.put(
+        f"/admin/providers/{provider_id}/credential",
+        json={"api_key": replacement_key},
+        headers=headers,
+    )
+    assert replaced.status_code == 200, replaced.text
+    assert replacement_key not in replaced.text
+    test_after_rotation = await client.post(
+        f"/admin/providers/{provider_id}/test", headers=headers
+    )
+    assert test_after_rotation.status_code == 200
+    assert any(replacement_key in item for item in env.seen)
+
     policy = await client.put(
         "/admin/routing-policies/prod", json=policy_body(provider_id), headers=headers
     )
@@ -340,10 +358,40 @@ async def test_byok_provider_key_is_encrypted_and_never_returned(
     )
     assert completion.status_code == 200, completion.text
     assert completion.json()["choices"][0]["message"]["content"] == "hello from B"
-    assert any(BYOK_KEY in item for item in env.seen)
+    assert any(replacement_key in item for item in env.seen)
 
-    other, _ = await env.login("other-byok@b.test", WS_B)
+    other, other_headers = await env.login("other-byok@b.test", WS_B)
     assert (await other.get("/admin/providers")).json()["data"] == []
+    cross_tenant = await other.put(
+        f"/admin/providers/{provider_id}/credential",
+        json={"api_key": "sk-tenant-escape"},
+        headers=other_headers,
+    )
+    assert cross_tenant.status_code == 404
+
+    in_use_delete = await client.delete(f"/admin/providers/{provider_id}", headers=headers)
+    assert in_use_delete.status_code == 409
+    assert in_use_delete.json()["error"]["code"] == "provider_in_use"
+
+
+async def test_provider_can_be_deleted_when_not_used_by_active_policy(env: Env) -> None:
+    client, headers = await env.login("provider-delete@a.test", WS_A)
+    response = await client.post(
+        "/admin/providers",
+        json={
+            "name": "Temporary",
+            "provider": "openai",
+            "api_key": BYOK_KEY,
+            "allowed_models": [MODEL],
+        },
+        headers=headers,
+    )
+    assert response.status_code == 201, response.text
+    provider_id = response.json()["id"]
+    deleted = await client.delete(f"/admin/providers/{provider_id}", headers=headers)
+    assert deleted.status_code == 200, deleted.text
+    assert deleted.json() == {"id": provider_id, "status": "deleted"}
+    assert (await client.get("/admin/providers")).json()["data"] == []
 
 
 async def test_byok_rejects_unlisted_provider_urls(env: Env) -> None:
