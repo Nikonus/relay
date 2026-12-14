@@ -67,7 +67,9 @@ def build_app(settings: Settings | None = None) -> FastAPI:
         static_adapters=static_adapters,
         static_aliases=static_aliases,
         http=http,
-        encryption_key=(settings.encryption_key.get_secret_value() if settings.encryption_key else None),
+        encryption_key=(
+            settings.encryption_key.get_secret_value() if settings.encryption_key else None
+        ),
         limiter=limiter,
         provider_max_concurrency=settings.provider_max_concurrency,
     )
