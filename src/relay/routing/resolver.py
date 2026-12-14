@@ -57,11 +57,11 @@ def build_adapter(
         return None
     kinds = {"groq": GroqAdapter, "openrouter": OpenRouterAdapter}
     if config.provider in kinds and config.secret_ref:
-        secret = secret_lookup(config.secret_ref)
-        if not secret:
+        legacy_secret = secret_lookup(config.secret_ref)
+        if not legacy_secret:
             return None
         return kinds[config.provider](
-            SecretStr(secret), allowed_models=config.allowed_models, client=http
+            SecretStr(legacy_secret), allowed_models=config.allowed_models, client=http
         )
     return None
 
