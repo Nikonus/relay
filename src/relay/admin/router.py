@@ -308,7 +308,11 @@ def build_admin_router(
         workspace_id = f"ws_{secrets.token_hex(10)}"
         try:
             await store.register_workspace_user(
-                user_id, email, hash_password(body.password), workspace_id, body.workspace_name.strip()
+                user_id,
+                email,
+                hash_password(body.password),
+                workspace_id,
+                body.workspace_name.strip(),
             )
         except IntegrityError:
             raise ApiError("email_already_registered", 409) from None
@@ -324,8 +328,13 @@ def build_admin_router(
             201,
         )
         response.set_cookie(
-            COOKIE, result.session_token, max_age=result.ttl_s, httponly=True,
-            secure=settings.cookie_secure, samesite="strict", path="/admin",
+            COOKIE,
+            result.session_token,
+            max_age=result.ttl_s,
+            httponly=True,
+            secure=settings.cookie_secure,
+            samesite="strict",
+            path="/admin",
         )
         await store.audit(
             AuditEvent("auth.register", "success", workspace_id, user_id, user_id, rid(request))
