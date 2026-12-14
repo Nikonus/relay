@@ -15,5 +15,5 @@ class CatalogCompatAdapter(OpenAICompatAdapter):
         self.name = provider
         self.default_base_url = definition.base_url
         self.health_path = definition.health_path
-        self.max_tokens_field = "max_tokens"
+        self.max_tokens_field = "max_completion_tokens" if provider == "groq" else "max_tokens"
         super().__init__(api_key, allowed_models=allowed_models, client=client)
