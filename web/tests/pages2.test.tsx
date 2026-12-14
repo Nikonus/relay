@@ -95,6 +95,21 @@ describe("providers", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url === "/admin/providers")).toBe(true));
     expect(calls.find((c) => c.method === "POST" && c.url === "/admin/providers")?.body).toEqual({ name: "second", provider: "groq", api_key: "sk-test-provider", allowed_models: ["m1", "m2"] });
   });
+  it("tests provider health and rotates a stored API key", async () => {
+    mockApi({
+      "/admin/providers": { data: [provider] },
+      "POST /admin/providers/prv_1/test": () => json({ health: "healthy" }),
+      "PUT /admin/providers/prv_1/credential": () => json({ id: "prv_1" }),
+    });
+    as("admin", <ProvidersPage />);
+    await screen.findByText("main");
+    fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
+    expect(await screen.findByText("Last test: healthy")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Replacement API key for main"), { target: { value: "sk-new-secret" } });
+    fireEvent.click(screen.getByRole("button", { name: "Replace key" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT" && c.url === "/admin/providers/prv_1/credential")).toBe(true));
+    expect(calls.find((c) => c.method === "PUT" && c.url === "/admin/providers/prv_1/credential")?.body).toEqual({ api_key: "sk-new-secret" });
+  });
   it("hides the secret field for the mock provider and shows the server error", async () => {
     mockApi({ "/admin/providers": { data: [] }, "POST /admin/providers": () => apiError(409, "name_conflict", "A resource with that name already exists.") });
     as("admin", <ProvidersPage />);
