@@ -100,6 +100,20 @@ export async function login(email: string, password: string): Promise<{ csrf_tok
   return data;
 }
 
+export async function register(
+  email: string,
+  password: string,
+  workspace_name: string,
+): Promise<{ csrf_token: string }> {
+  const data = await api<{ csrf_token: string }>("/admin/auth/register", {
+    method: "POST",
+    body: { email, password, workspace_name },
+    csrf: false,
+  });
+  csrfToken = data.csrf_token;
+  return data;
+}
+
 export async function logout(): Promise<void> {
   try {
     await api("/admin/auth/logout", { method: "POST" });
