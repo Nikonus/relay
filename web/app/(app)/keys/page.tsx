@@ -110,7 +110,7 @@ export default function KeysPage() {
               <Field label="Allowed model aliases" htmlFor="k-alias" hint="Comma separated. Empty means all."><input id="k-alias" type="text" value={aliases} onChange={(e) => setAliases(e.target.value)} /></Field>
             </div>
             <fieldset className="fieldset-reset">
-              <legend className="label" className="label">Scopes</legend>
+              <legend className="label">Scopes</legend>
               <div className="check-row">
                 <label><input type="checkbox" checked={chat} onChange={(e) => setChat(e.target.checked)} /> chat:completions</label>
                 <label><input type="checkbox" checked={models} onChange={(e) => setModels(e.target.checked)} /> models:read</label>
