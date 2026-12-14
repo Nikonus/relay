@@ -63,6 +63,7 @@ code, .mono { font-family: var(--font-mono); font-size: 0.875em; }
 .nav a[aria-current="page"] { background: var(--accent); color: var(--accent-contrast); }
 .sidebar-footer { margin-top: auto; font-size: 0.875rem; color: var(--text-muted); display: grid; gap: var(--space-2); }
 .main { padding: var(--space-5) var(--space-6) var(--space-6); min-width: 0; }
+.sidebar-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .menu-toggle { display: none; }
 .menu-toggle-icon { display: block; font-size: 1.35rem; line-height: 1; }
 
@@ -160,7 +161,8 @@ details > summary { cursor: pointer; font-weight: 600; }
 @media (max-width: 860px) {
   .shell { grid-template-columns: minmax(0, 1fr); }
   .sidebar { border-right: 0; border-bottom: 1px solid var(--border); padding: var(--space-3) var(--space-4); }
-  .menu-toggle { display: inline-block; justify-self: start; }
+  .sidebar-header { width: 100%; }
+  .menu-toggle { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; align-self: center; }
   .sidebar .nav, .sidebar .sidebar-footer { display: none; }
   .sidebar.open .nav, .sidebar.open .sidebar-footer { display: grid; }
   .main { padding: var(--space-4); }
