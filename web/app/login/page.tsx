@@ -49,7 +49,7 @@ export default function LoginPage() {
           </div>
         </form>
         <p style={{ color: "var(--text-muted)", fontSize: "0.875rem" }}>
-          Accounts are created by a workspace operator. This is a portfolio project: read the <Link href="/terms">terms</Link> and{" "}
+          New to Relay? <Link href="/register">Create an account</Link>. Read the <Link href="/terms">terms</Link> and{" "}
           <Link href="/privacy">privacy notice</Link>.
         </p>
       </div>
