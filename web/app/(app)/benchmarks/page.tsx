@@ -264,7 +264,7 @@ export default function BenchmarksPage() {
               <Field label="Cost ceiling (micro-USD)" htmlFor="br-ceil" hint="Required. The run stops once estimated spend reaches it. Unpriced models count as zero."><input id="br-ceil" type="number" min={0} required value={ceiling} onChange={(e) => setCeiling(e.target.value)} /></Field>
             </div>
             <fieldset className="fieldset-reset">
-              <legend className="label" className="label">Model aliases to compare (2 to 6)</legend>
+              <legend className="label">Model aliases to compare (2 to 6)</legend>
               <div className="check-row">
                 {models.status === "ready" ? models.data.data.map((m) => (
                   <label key={m.alias}><input type="checkbox" checked={aliases.includes(m.alias)} onChange={() => toggle(m.alias)} /> {m.alias}</label>
