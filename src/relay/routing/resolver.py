@@ -49,7 +49,10 @@ def build_adapter(
             return None
         if config.provider in PROVIDERS:
             return CatalogCompatAdapter(
-                config.provider, SecretStr(secret), allowed_models=config.allowed_models, client=http
+                config.provider,
+                SecretStr(secret),
+                allowed_models=config.allowed_models,
+                client=http,
             )
         return None
     kinds = {"groq": GroqAdapter, "openrouter": OpenRouterAdapter}
