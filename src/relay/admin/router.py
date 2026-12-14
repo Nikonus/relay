@@ -32,9 +32,9 @@ from relay.policy.models import (
     TokenLimits,
 )
 from relay.policy.pricing import PricingCache, PricingEntry, PricingStore
-from relay.providers.types import CompletionRequest, Message, Role
 from relay.providers.catalog import provider_options
 from relay.providers.credentials import CredentialEncryptionError, encrypt_credential
+from relay.providers.types import CompletionRequest, Message, Role
 from relay.routing.models import RoutingPolicy
 from relay.routing.resolver import DbRoutingResolver
 from relay.routing.store import (
