@@ -78,7 +78,7 @@ export default function PricingPage() {
               <Field label="Input, USD per million tokens" htmlFor="pr-in"><input id="pr-in" type="number" min={0} step="any" required value={input} onChange={(e) => setInput(e.target.value)} /></Field>
               <Field label="Output, USD per million tokens" htmlFor="pr-out"><input id="pr-out" type="number" min={0} step="any" required value={output} onChange={(e) => setOutput(e.target.value)} /></Field>
               <Field label="Source URL" htmlFor="pr-src" hint={provider === "mock" ? "Optional for mock" : "Required. Must start with https://"}><input id="pr-src" type="text" inputMode="url" required={provider !== "mock"} value={source} onChange={(e) => setSource(e.target.value)} /></Field>
-              <Field label="Effective from" htmlFor="pr-eff"><input id="pr-eff" type="text" required pattern="\d{4}-\d{2}-\d{2}" placeholder="YYYY-MM-DD" value={effective} onChange={(e) => setEffective(e.target.value)} /></Field>
+              <Field label="Effective from" htmlFor="pr-eff"><input id="pr-eff" type="date" required value={effective} onChange={(e) => setEffective(e.target.value)} /></Field>
             </div>
             <div className="actions"><Button type="submit" variant="primary" disabled={add.pending || !model.trim() || input === "" || output === ""}>{add.pending ? "Saving" : "Add price"}</Button></div>
           </div>
