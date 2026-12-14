@@ -59,7 +59,7 @@ export default function OverviewPage() {
         description="Request volume, reliability, latency and estimated cost from persisted gateway records."
         actions={
           <>
-            <label htmlFor="range" className="mono" className="font-inherit">
+            <label htmlFor="range" className="mono font-inherit">
               Time range
             </label>
             <select id="range" value={rangeIdx} onChange={(e) => setRangeIdx(Number(e.target.value))} className="control-auto">
@@ -98,7 +98,7 @@ export default function OverviewPage() {
               </DataState>
             </Panel>
 
-            <div className="form-grid" className="align-start">
+            <div className="form-grid align-start">
               <Panel title="Provider health" flush>
                 {o.providers.length === 0 ? (
                   <p className="empty">No providers configured. Built-in demo aliases do not appear here.</p>
