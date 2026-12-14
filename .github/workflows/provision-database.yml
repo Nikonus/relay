@@ -1,0 +1,107 @@
+name: Provision Relay database
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relay-database-provisioning
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: Run Alembic migrations and provision runtime role
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RELAY_DATABASE_OWNER_URL: ${{ secrets.RELAY_DATABASE_OWNER_URL }}
+      RELAY_APP_PASSWORD: ${{ secrets.RELAY_APP_PASSWORD }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.lock
+
+      - name: Validate required secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$RELAY_DATABASE_OWNER_URL" || { echo "::error::Add repository secret RELAY_DATABASE_OWNER_URL"; exit 1; }
+          test -n "$RELAY_APP_PASSWORD" || { echo "::error::Add repository secret RELAY_APP_PASSWORD"; exit 1; }
+
+      - name: Install locked backend dependencies
+        run: python -m pip install -r requirements.lock
+
+      - name: Run database migrations
+        env:
+          RELAY_DATABASE_OWNER_URL: ${{ secrets.RELAY_DATABASE_OWNER_URL }}
+        run: alembic upgrade head
+
+      - name: Enable the restricted runtime role
+        env:
+          RELAY_DATABASE_OWNER_URL: ${{ secrets.RELAY_DATABASE_OWNER_URL }}
+          RELAY_APP_PASSWORD: ${{ secrets.RELAY_APP_PASSWORD }}
+        run: |
+          python - <<'PY'
+          import asyncio
+          import os
+          from sqlalchemy import text
+          from sqlalchemy.ext.asyncio import create_async_engine
+
+          owner_url = os.environ["RELAY_DATABASE_OWNER_URL"]
+          password = os.environ["RELAY_APP_PASSWORD"]
+          if len(password) < 32:
+              raise SystemExit("RELAY_APP_PASSWORD must contain at least 32 characters")
+
+          # Quote the password as a PostgreSQL string literal. The password is
+          # supplied only through an Actions secret and is never printed.
+          escaped = password.replace("'", "''")
+          engine = create_async_engine(owner_url, pool_pre_ping=True)
+
+          async def main():
+              async with engine.begin() as conn:
+                  await conn.execute(text(
+                      f"ALTER ROLE relay_app LOGIN PASSWORD '{escaped}'"
+                  ))
+                  result = await conn.execute(text(
+                      "SELECT rolcanlogin, rolsuper, rolbypassrls "
+                      "FROM pg_roles WHERE rolname = 'relay_app'"
+                  ))
+                  row = result.one()
+                  if not row.rolcanlogin or row.rolsuper or row.rolbypassrls:
+                      raise RuntimeError("relay_app role does not meet least-privilege checks")
+                  print("relay_app role verified: LOGIN enabled; SUPERUSER and BYPASSRLS disabled")
+
+          try:
+              asyncio.run(main())
+          finally:
+              asyncio.run(engine.dispose())
+          PY
+
+      - name: Report migration revision
+        env:
+          RELAY_DATABASE_OWNER_URL: ${{ secrets.RELAY_DATABASE_OWNER_URL }}
+        run: |
+          python - <<'PY'
+          import asyncio
+          import os
+          from sqlalchemy import text
+          from sqlalchemy.ext.asyncio import create_async_engine
+
+          engine = create_async_engine(os.environ["RELAY_DATABASE_OWNER_URL"])
+          async def main():
+              async with engine.connect() as conn:
+                  result = await conn.execute(text("SELECT version_num FROM alembic_version"))
+                  print("Database migration revision:", result.scalar_one())
+          try:
+              asyncio.run(main())
+          finally:
+              asyncio.run(engine.dispose())
+          PY
