@@ -1,0 +1,54 @@
+name: Bootstrap Relay owner account
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relay-owner-bootstrap
+  cancel-in-progress: false
+
+jobs:
+  bootstrap:
+    name: Create production workspace and owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RELAY_DATABASE_OWNER_URL: ${{ secrets.RELAY_DATABASE_OWNER_URL }}
+      RELAY_NEW_USER_PASSWORD: ${{ secrets.RELAY_OWNER_PASSWORD }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.lock
+
+      - name: Validate secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$RELAY_DATABASE_OWNER_URL" || { echo "::error::Missing RELAY_DATABASE_OWNER_URL"; exit 1; }
+          test -n "$RELAY_NEW_USER_PASSWORD" || { echo "::error::Missing RELAY_OWNER_PASSWORD"; exit 1; }
+          test "${#RELAY_NEW_USER_PASSWORD}" -ge 12 || { echo "::error::Owner password must be at least 12 characters"; exit 1; }
+          case "$RELAY_DATABASE_OWNER_URL" in
+            postgresql+asyncpg://*) ;;
+            *) echo "::error::Owner URL must use postgresql+asyncpg://"; exit 1 ;;
+          esac
+
+      - name: Install backend dependencies
+        run: python -m pip install -r requirements.lock
+
+      - name: Create production workspace
+        run: python -m relay.cli create-workspace relay-prod "Relay Production"
+
+      - name: Create owner account
+        run: python -m relay.cli create-user nikhildubay.2005@gmail.com relay-prod --role owner
+
+      - name: Confirm bootstrap
+        run: echo "Relay production workspace and owner account created."
