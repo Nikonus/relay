@@ -209,7 +209,7 @@ npm test
 npm run build
 ```
 
-The repository's documented test suite contains **388 backend tests** and **68 web tests**. Database-backed tests require the two test database URLs described in the project configuration; without them, those tests are skipped.
+The backend and web test suites are run in CI. Test counts can change as coverage evolves; check the latest [GitHub Actions runs](https://github.com/Nikonus/relay/actions) for the current results. Database-backed tests require the two test database URLs described in the project configuration; without them, those tests are skipped.
 
 A passing test suite demonstrates only the behavior covered by those tests. It is not a production security certification or a substitute for live infrastructure testing.
 
@@ -227,10 +227,10 @@ Read the [Threat Model](docs/THREAT_MODEL.md), [Security Checklist](docs/SECURIT
 
 Relay is a substantial engineering project, but it should not be mistaken for a hosted production service.
 
-- **Deployment:** no live deployment URL is currently claimed by this repository.
+- **Deployment:** the console is deployed at [relay-console-smoky.vercel.app](https://relay-console-smoky.vercel.app) and the API at [relay-api-t4en.onrender.com](https://relay-api-t4en.onrender.com). The API runs on Render's free tier and may cold-start after inactivity.
 - **Security:** no independent security audit has been completed.
 - **Provider verification:** the catalog uses a shared OpenAI-compatible transport and mocked tests; live verification for each provider remains outstanding.
-- **Browser verification:** the console has been type-checked, unit-tested, built, and exercised over HTTP, but not validated through a real-browser end-to-end suite.
+- **Browser verification:** the console has been type-checked, unit-tested, built, and its deployed registration route has been checked over HTTP. A full real-browser end-to-end suite has not been run.
 - **Scaling:** concurrency limits and circuit-breaker state are per process; global multi-instance behavior needs distributed implementations.
 - **Streaming:** plain chat deltas are supported; tool calls, multiple choices, resumable streams, and streaming in the console playground are not implemented.
 - **Benchmarks:** runs execute in the API process and do not resume after a restart.
