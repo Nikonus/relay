@@ -156,17 +156,16 @@ class RoutingStore:
     async def provider_in_use(self, workspace_id: str, config_id: str) -> bool:
         with storage_guard():
             async with self._db.tenant(workspace_id) as conn:
-                return bool(
-                    await conn.execute(
-                        text(
-                            "SELECT EXISTS (SELECT 1 FROM routing_policies rp "
-                            "CROSS JOIN LATERAL jsonb_array_elements(rp.routes) route "
-                            "WHERE rp.workspace_id = :w AND rp.is_active "
-                            "AND route->>'provider_config_id' = :i)"
-                        ),
-                        {"w": workspace_id, "i": config_id},
-                    )
-                ).scalar_one()
+                result = await conn.execute(
+                    text(
+                        "SELECT EXISTS (SELECT 1 FROM routing_policies rp "
+                        "CROSS JOIN LATERAL jsonb_array_elements(rp.routes) route "
+                        "WHERE rp.workspace_id = :w AND rp.is_active "
+                        "AND route->>'provider_config_id' = :i)"
+                    ),
+                    {"w": workspace_id, "i": config_id},
+                )
+                return bool(result.scalar_one())
 
     async def delete_provider(self, workspace_id: str, config_id: str) -> bool:
         with storage_guard():
