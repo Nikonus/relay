@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
-import { ApiError, describeError, register } from "@/lib/api";
+import { useCallback, useState, type FormEvent } from "react";
+import { ApiError, describeError, loginWithGoogle, register } from "@/lib/api";
 import { Button, Field, Notice } from "@/components/ui";
+import { GoogleSignInButton } from "@/components/google-sign-in";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -13,6 +14,19 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const handleGoogleCredential = useCallback(async (credential: string) => {
+    setPending(true);
+    setError(null);
+    try {
+      await loginWithGoogle(credential);
+      router.replace("/");
+    } catch (err) {
+      setError(describeError(err));
+    } finally {
+      setPending(false);
+    }
+  }, [router]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -60,6 +74,8 @@ export default function RegisterPage() {
             </Button>
           </div>
         </form>
+        <div className="auth-divider" aria-hidden="true"><span>or</span></div>
+        <GoogleSignInButton onCredential={handleGoogleCredential} onError={setError} />
         <p className="text-muted text-sm">
           Already have an account? <Link href="/login">Sign in</Link>. By creating an account, you agree to the <Link href="/terms">terms</Link> and acknowledge the <Link href="/privacy">privacy notice</Link>.
         </p>
