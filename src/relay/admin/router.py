@@ -445,11 +445,8 @@ def build_admin_router(
         except Exception:
             raise ApiError("invalid_google_credential", 401) from None
 
-        if (
-            not request.cookies.get("relay_google_nonce")
-            or not secrets.compare_digest(
-                str(claims.get("nonce", "")), request.cookies["relay_google_nonce"]
-            )
+        if not request.cookies.get("relay_google_nonce") or not secrets.compare_digest(
+            str(claims.get("nonce", "")), request.cookies["relay_google_nonce"]
         ):
             raise ApiError("invalid_google_nonce", 401)
 
