@@ -1,10 +1,10 @@
 """Admin API against real PostgreSQL: sessions, CSRF, roles, audit, tenant isolation."""
 
 import asyncio
-from types import SimpleNamespace
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 
 import httpx
