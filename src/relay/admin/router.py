@@ -472,6 +472,10 @@ def build_admin_router(
         ):
             raise ApiError("google_email_not_verified", 403)
 
+        ip = request.client.host if request.client else "unknown"
+        await auth._limit(f"login:ip:{ip}", settings.login_ip_limit)
+        await auth._limit(f"login:acct:{_short_email(email)}", settings.login_account_limit)
+
         user = await store.find_user_by_google_subject(subject)
         if user is None:
             user = await store.find_user_by_email(email)
@@ -506,7 +510,6 @@ def build_admin_router(
         if user is None:
             raise ApiError("invalid_credentials", 401)
 
-        ip = request.client.host if request.client else "unknown"
         result = await auth.login_google(user.id, ip, rid(request))
         response = _json(
             {
