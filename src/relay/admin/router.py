@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import platform
 import re
 import secrets
@@ -9,6 +10,9 @@ import time
 from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Literal
+
+import jwt
+from jwt import PyJWKClient
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
@@ -76,6 +80,10 @@ class LoginBody(_Body):
     email: str = Field(max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     password: str = Field(min_length=1, max_length=256)
     workspace_id: str | None = Field(default=None, max_length=128)
+
+
+class GoogleLoginBody(_Body):
+    credential: str = Field(min_length=100, max_length=8192)
 
 
 class RegisterBody(_Body):
