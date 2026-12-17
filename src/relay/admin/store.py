@@ -95,6 +95,45 @@ class AdminStore:
                 ).first()
         return UserRow(*row) if row else None
 
+    async def find_user_by_google_subject(self, subject: str, email: str) -> UserRow | None:
+        with storage_guard():
+            async with self._db.scoped(login_email=email) as conn:
+                row = (
+                    await conn.execute(
+                        text(
+                            "SELECT u.id, u.email, u.password_hash, u.status "
+                            "FROM users u JOIN user_identities i ON i.user_id = u.id "
+                            "WHERE i.provider = 'google' AND i.subject = :s"
+                        ),
+                        {"s": subject},
+                    )
+                ).first()
+        return UserRow(*row) if row else None
+
+    async def link_google_identity(self, user_id: str, subject: str) -> None:
+        with storage_guard():
+            async with self._db.scoped(login_email="-") as conn:
+                await conn.execute(
+                    text(
+                        "INSERT INTO user_identities (provider, subject, user_id) "
+                        "VALUES ('google', :s, :u) ON CONFLICT (provider, subject) DO NOTHING"
+                    ),
+                    {"s": subject, "u": user_id},
+                )
+                row = (
+                    await conn.execute(
+                        text(
+                            "SELECT user_id FROM user_identities "
+                            "WHERE provider = 'google' AND subject = :s"
+                        ),
+                        {"s": subject},
+                    )
+                ).first()
+                if row is None or row[0] != user_id:
+                    raise IntegrityError(
+                        "Google identity is already linked", {}, Exception("identity conflict")
+                    )
+
     async def get_user(self, user_id: str) -> UserRow | None:
         with storage_guard():
             async with self._db.scoped(user_id=user_id) as conn:
