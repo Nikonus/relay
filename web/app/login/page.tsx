@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
-import { ApiError, describeError, login } from "@/lib/api";
+import { useCallback, useState, type FormEvent } from "react";
+import { ApiError, describeError, login, loginWithGoogle } from "@/lib/api";
 import { Button, Field, Notice } from "@/components/ui";
+import { GoogleSignInButton } from "@/components/google-sign-in";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -12,6 +13,19 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const handleGoogleCredential = useCallback(async (credential: string) => {
+    setPending(true);
+    setError(null);
+    try {
+      await loginWithGoogle(credential);
+      router.replace("/");
+    } catch (err) {
+      setError(describeError(err));
+    } finally {
+      setPending(false);
+    }
+  }, [router]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -48,6 +62,8 @@ export default function LoginPage() {
             </Button>
           </div>
         </form>
+        <div className="auth-divider" aria-hidden="true"><span>or</span></div>
+        <GoogleSignInButton onCredential={handleGoogleCredential} onError={setError} />
         <p className="text-muted text-sm">
           New to Relay? <Link href="/register">Create an account</Link>. Read the <Link href="/terms">terms</Link> and{" "}
           <Link href="/privacy">privacy notice</Link>.
