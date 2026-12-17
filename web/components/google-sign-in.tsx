@@ -9,6 +9,7 @@ type GoogleIdentity = {
     id: {
       initialize: (options: {
         client_id: string;
+        nonce: string;
         callback: (response: CredentialResponse) => void;
       }) => void;
       renderButton: (
