@@ -12,9 +12,8 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 import jwt
-from jwt import PyJWKClient
-
 from fastapi import APIRouter, Depends, Query, Request
+from jwt import PyJWKClient
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from sqlalchemy.exc import IntegrityError
@@ -463,7 +462,7 @@ def build_admin_router(
             not subject
             or not email
             or not verified
-            or not (email.endswith("@gmail.com") or isinstance(hosted_domain, str) and hosted_domain)
+            or not (\n                email.endswith("@gmail.com")\n                or (isinstance(hosted_domain, str) and hosted_domain.lower() == email.rsplit("@", 1)[-1])\n            )
         ):
             raise ApiError("google_email_not_verified", 403)
 
