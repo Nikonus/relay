@@ -1,13 +1,16 @@
 """Admin API against real PostgreSQL: sessions, CSRF, roles, audit, tenant isolation."""
 
 import asyncio
+from types import SimpleNamespace
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
+import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
 from pydantic import SecretStr
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -231,6 +234,99 @@ async def test_login_validates_body_and_rejects_foreign_origin(
         headers={"Origin": "https://evil.example"},
     )
     assert (r.status_code, r.json()["error"]["code"]) == (403, "origin_not_allowed")
+
+
+
+
+
+# ---- Google sign-in ------------------------------------------------------------
+
+
+async def test_google_login_creates_workspace_and_reuses_relay_session(
+    make_env: Callable[..., Env], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env = make_env(google_client_id="relay-google-client")
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+    class FakeJwks:
+        def __init__(self, _url: str) -> None:
+            pass
+
+        def get_signing_key_from_jwt(self, _token: str) -> SimpleNamespace:
+            return SimpleNamespace(key=private_key.public_key())
+
+    monkeypatch.setattr("relay.admin.router.PyJWKClient", FakeJwks)
+    client = env.client()
+    nonce_response = await client.get("/admin/auth/google/nonce")
+    assert nonce_response.status_code == 200
+    nonce = nonce_response.json()["nonce"]
+    now = int(datetime.now(UTC).timestamp())
+    credential = jwt.encode(
+        {
+            "iss": "https://accounts.google.com",
+            "aud": "relay-google-client",
+            "exp": now + 600,
+            "iat": now,
+            "sub": "google-subject-001",
+            "email": "google.user@gmail.com",
+            "email_verified": True,
+            "name": "Google User",
+            "nonce": nonce,
+        },
+        private_key,
+        algorithm="RS256",
+        headers={"kid": "test-key"},
+    )
+
+    response = await client.post("/admin/auth/google", json={"credential": credential})
+    assert response.status_code == 200, response.text
+    assert response.json()["user"]["email"] == "google.user@gmail.com"
+    cookie = response.headers["set-cookie"].lower()
+    assert "httponly" in cookie and "samesite=strict" in cookie and "path=/admin" in cookie
+    assert "relay_google_nonce" in response.headers.get("set-cookie", "")
+    me = await client.get("/admin/me")
+    assert me.status_code == 200
+    assert me.json()["workspace"]["name"] == "Google User Workspace"
+    linked = await env.store.find_user_by_google_subject("google-subject-001")
+    assert linked is not None and linked.email == "google.user@gmail.com"
+
+
+async def test_google_login_rejects_a_mismatched_nonce(
+    make_env: Callable[..., Env], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env = make_env(google_client_id="relay-google-client")
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+    class FakeJwks:
+        def __init__(self, _url: str) -> None:
+            pass
+
+        def get_signing_key_from_jwt(self, _token: str) -> SimpleNamespace:
+            return SimpleNamespace(key=private_key.public_key())
+
+    monkeypatch.setattr("relay.admin.router.PyJWKClient", FakeJwks)
+    client = env.client()
+    nonce_response = await client.get("/admin/auth/google/nonce")
+    assert nonce_response.status_code == 200
+    now = int(datetime.now(UTC).timestamp())
+    credential = jwt.encode(
+        {
+            "iss": "https://accounts.google.com",
+            "aud": "relay-google-client",
+            "exp": now + 600,
+            "iat": now,
+            "sub": "google-subject-002",
+            "email": "other.user@gmail.com",
+            "email_verified": True,
+            "nonce": "not-the-browser-nonce",
+        },
+        private_key,
+        algorithm="RS256",
+        headers={"kid": "test-key"},
+    )
+    response = await client.post("/admin/auth/google", json={"credential": credential})
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "invalid_google_nonce"
 
 
 # ---- default deny, sessions ----------------------------------------------------
