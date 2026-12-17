@@ -190,3 +190,21 @@ details > summary { cursor: pointer; font-weight: 600; }
 .demo-notice { margin-bottom: var(--space-4); }
 
 .text-sm { font-size: 0.875rem; }
+
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: var(--border);
+}
+.auth-divider span { flex: 0 0 auto; }
+.google-sign-in { display: flex; justify-content: center; min-height: 44px; }
