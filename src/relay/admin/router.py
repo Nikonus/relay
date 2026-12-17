@@ -473,7 +473,7 @@ def build_admin_router(
         await auth._limit(f"login:ip:{ip}", settings.login_ip_limit)
         await auth._limit(f"login:acct:{_short_email(email)}", settings.login_account_limit)
 
-        user = await store.find_user_by_google_subject(subject)
+        user = await store.find_user_by_google_subject(subject, email)
         if user is None:
             user = await store.find_user_by_email(email)
             if user is None:
