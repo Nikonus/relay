@@ -95,9 +95,9 @@ class AdminStore:
                 ).first()
         return UserRow(*row) if row else None
 
-    async def find_user_by_google_subject(self, subject: str) -> UserRow | None:
+    async def find_user_by_google_subject(self, subject: str, email: str) -> UserRow | None:
         with storage_guard():
-            async with self._db.scoped(login_email="-") as conn:
+            async with self._db.scoped(login_email=email) as conn:
                 row = (
                     await conn.execute(
                         text(
