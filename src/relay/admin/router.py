@@ -501,7 +501,7 @@ def build_admin_router(
             try:
                 await store.link_google_identity(user.id, subject)
             except IntegrityError:
-                linked = await store.find_user_by_google_subject(subject)
+                linked = await store.find_user_by_google_subject(subject, email)
                 if linked is None or linked.id != user.id:
                     raise ApiError("google_account_conflict", 409) from None
         if user is None:
