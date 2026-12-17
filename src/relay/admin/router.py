@@ -13,8 +13,8 @@ from typing import Annotated, Any, Literal
 
 import jwt
 from fastapi import APIRouter, Depends, Query, Request
-from jwt import PyJWKClient
 from fastapi.responses import JSONResponse
+from jwt import PyJWKClient
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from sqlalchemy.exc import IntegrityError
 
