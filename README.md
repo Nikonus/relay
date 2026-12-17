@@ -261,3 +261,16 @@ A hands-on project in backend systems, AI infrastructure, multi-tenant architect
 <sub>Designed, implemented, and documented as an independent engineering project. Feature and deployment claims are intentionally limited to what the repository can demonstrate.</sub>
 
 </div>
+
+
+## Google sign-in configuration
+
+Relay supports Google Identity Services on both the login and registration pages. Configure one **OAuth 2.0 Client ID (Web application)** in Google Cloud Console; a client secret is not used by this ID-token flow.
+
+1. Add the production console URL (for example, `https://relay-console-smoky.vercel.app`) and local development URL (if needed) under **Authorized JavaScript origins** on the Google web client.
+2. Set `NEXT_PUBLIC_GOOGLE_CLIENT_ID` to that client ID in the Vercel project for the web app.
+3. Set `RELAY_GOOGLE_CLIENT_ID` to the same client ID in the Render API service.
+4. Ensure the API's `RELAY_CORS_ORIGINS` includes the exact console origin, then redeploy both services.
+5. Apply the database migration with the normal release migration command (`alembic upgrade head`).
+
+The browser sends Google's ID token to the API. The API verifies its signature, issuer, audience, expiry, verified email and one-time nonce before linking the Google subject to a Relay user and creating the existing HTTP-only session cookie. Gmail and verified Google Workspace identities are accepted. No Google client secret belongs in the frontend or repository.
