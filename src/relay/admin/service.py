@@ -131,7 +131,9 @@ class AdminAuth:
             self._now() + timedelta(seconds=self._ttl_s),
         )
         await self._store.audit(
-            AuditEvent("auth.google_login", "success", workspace_id, user.id, user.id, correlation_id)
+            AuditEvent(
+                "auth.google_login", "success", workspace_id, user.id, user.id, correlation_id
+            )
         )
         principal = SessionPrincipal(
             user.id, user.email, workspace_id, role, digest(csrf), digest(token)
