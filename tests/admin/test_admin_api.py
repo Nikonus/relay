@@ -236,9 +236,6 @@ async def test_login_validates_body_and_rejects_foreign_origin(
     assert (r.status_code, r.json()["error"]["code"]) == (403, "origin_not_allowed")
 
 
-
-
-
 # ---- Google sign-in ------------------------------------------------------------
 
 
