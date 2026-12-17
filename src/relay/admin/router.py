@@ -396,6 +396,24 @@ def build_admin_router(
         )
         return response
 
+    @router.get("/auth/google/nonce")
+    async def google_nonce(request: Request) -> JSONResponse:
+        check_origin(request)
+        if not settings.google_client_id:
+            raise ApiError("google_sign_in_not_configured", 503)
+        nonce = new_token()
+        response = _json({"nonce": nonce})
+        response.set_cookie(
+            "relay_google_nonce",
+            nonce,
+            max_age=300,
+            httponly=True,
+            secure=settings.cookie_secure,
+            samesite="strict",
+            path="/admin/auth/google",
+        )
+        return response
+
     @router.post("/auth/google")
     async def google_login(body: GoogleLoginBody, request: Request) -> JSONResponse:
         check_origin(request)
@@ -419,6 +437,14 @@ def build_admin_router(
             claims = await asyncio.to_thread(verify_credential)
         except Exception:
             raise ApiError("invalid_google_credential", 401) from None
+
+        if (
+            not request.cookies.get("relay_google_nonce")
+            or not secrets.compare_digest(
+                str(claims.get("nonce", "")), request.cookies["relay_google_nonce"]
+            )
+        ):
+            raise ApiError("invalid_google_nonce", 401)
 
         email = str(claims.get("email", "")).strip().lower()
         subject = str(claims.get("sub", "")).strip()
@@ -477,6 +503,7 @@ def build_admin_router(
                 "role": result.principal.role,
             }
         )
+        response.delete_cookie("relay_google_nonce", path="/admin/auth/google")
         response.set_cookie(
             COOKIE,
             result.session_token,
