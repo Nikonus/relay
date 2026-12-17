@@ -44,26 +44,44 @@ export function GoogleSignInButton({ onCredential, onError }: Props) {
 
   useEffect(() => {
     if (!scriptReady || !clientId || !window.google || !buttonRef.current) return;
+    let active = true;
     buttonRef.current.replaceChildren();
-    window.google.accounts.id.initialize({
-      client_id: clientId,
-      callback: (response) => {
-        if (!response.credential) {
-          errorHandler.current("Google did not return a sign-in credential. Try again.");
-          return;
-        }
-        void credentialHandler.current(response.credential).catch(() => {
-          errorHandler.current("Google sign-in failed. Please try again.");
+    void (async () => {
+      try {
+        const response = await fetch("/admin/auth/google/nonce", {
+          credentials: "same-origin",
+          headers: { Accept: "application/json" },
         });
-      },
-    });
-    window.google.accounts.id.renderButton(buttonRef.current, {
-      theme: "outline",
-      size: "large",
-      shape: "rect",
-      text: "continue_with",
-      width: 360,
-    });
+        if (!response.ok) throw new Error("Could not prepare Google sign-in.");
+        const { nonce } = (await response.json()) as { nonce: string };
+        if (!active || !buttonRef.current || !window.google) return;
+        window.google.accounts.id.initialize({
+          client_id: clientId,
+          nonce,
+          callback: (credentialResponse) => {
+            if (!credentialResponse.credential) {
+              errorHandler.current("Google did not return a sign-in credential. Try again.");
+              return;
+            }
+            void credentialHandler.current(credentialResponse.credential).catch(() => {
+              errorHandler.current("Google sign-in failed. Please try again.");
+            });
+          },
+        });
+        window.google.accounts.id.renderButton(buttonRef.current, {
+          theme: "outline",
+          size: "large",
+          shape: "rect",
+          text: "continue_with",
+          width: 360,
+        });
+      } catch {
+        errorHandler.current("Google sign-in could not be initialized. Please try again.");
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, [scriptReady, clientId]);
 
   if (!clientId) {
