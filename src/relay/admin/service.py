@@ -118,8 +118,6 @@ class AdminAuth:
         user = await self._store.get_user(user_id)
         if user is None or user.status != "active":
             raise ApiError("invalid_credentials", 401)
-        await self._limit(f"login:ip:{client_ip}", self._ip_limit)
-        await self._limit(f"login:acct:{_short(user.email)}", self._account_limit)
         memberships = await self._store.memberships(user.id)
         if not memberships:
             raise ApiError("invalid_credentials", 401)
