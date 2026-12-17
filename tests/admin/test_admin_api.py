@@ -284,7 +284,9 @@ async def test_google_login_creates_workspace_and_reuses_relay_session(
     me = await client.get("/admin/me")
     assert me.status_code == 200
     assert me.json()["workspace"]["name"] == "Google User Workspace"
-    linked = await env.store.find_user_by_google_subject("google-subject-001", "google.user@gmail.com")
+    linked = await env.store.find_user_by_google_subject(
+        "google-subject-001", "google.user@gmail.com"
+    )
     assert linked is not None and linked.email == "google.user@gmail.com"
 
 
@@ -334,7 +336,12 @@ async def test_every_admin_route_requires_a_session(make_env: Callable[..., Env]
     c = env.client()
     checked = 0
     for path, methods in env.app.openapi()["paths"].items():
-        if not path.startswith("/admin") or path in {"/admin/auth/login", "/admin/auth/register", "/admin/auth/google", "/admin/auth/google/nonce"}:
+        if not path.startswith("/admin") or path in {
+            "/admin/auth/login",
+            "/admin/auth/register",
+            "/admin/auth/google",
+            "/admin/auth/google/nonce",
+        }:
             continue
         for method in methods:
             url = path.replace("{key_id}", "x").replace("{request_id}", "x")
