@@ -462,7 +462,13 @@ def build_admin_router(
             not subject
             or not email
             or not verified
-            or not (\n                email.endswith("@gmail.com")\n                or (isinstance(hosted_domain, str) and hosted_domain.lower() == email.rsplit("@", 1)[-1])\n            )
+            or not (
+                email.endswith("@gmail.com")
+                or (
+                    isinstance(hosted_domain, str)
+                    and hosted_domain.lower() == email.rsplit("@", 1)[-1]
+                )
+            )
         ):
             raise ApiError("google_email_not_verified", 403)
 
