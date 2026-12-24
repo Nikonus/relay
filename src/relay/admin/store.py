@@ -110,9 +110,9 @@ class AdminStore:
                 ).first()
         return UserRow(*row) if row else None
 
-    async def link_google_identity(self, user_id: str, subject: str) -> None:
+    async def link_google_identity(self, user_id: str, subject: str, email: str) -> None:
         with storage_guard():
-            async with self._db.scoped(login_email="-") as conn:
+            async with self._db.scoped(login_email=email) as conn:
                 await conn.execute(
                     text(
                         "INSERT INTO user_identities (provider, subject, user_id) "
