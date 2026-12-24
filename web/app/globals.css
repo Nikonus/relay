@@ -208,3 +208,34 @@ details > summary { cursor: pointer; font-weight: 600; }
 }
 .auth-divider span { flex: 0 0 auto; }
 .google-sign-in { display: flex; justify-content: center; min-height: 44px; }
+
+.spinner {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  flex: 0 0 auto;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -0.12em;
+  animation: relay-spin 0.7s linear infinite;
+}
+@keyframes relay-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation-duration: 1.8s; }
+}
+.google-sign-in { position: relative; align-items: center; }
+.google-sign-in.is-pending > div { opacity: 0.35; pointer-events: none; }
+.google-sign-in-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
