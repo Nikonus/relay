@@ -499,7 +499,7 @@ def build_admin_router(
             if user is None or user.status != "active":
                 raise ApiError("invalid_credentials", 401)
             try:
-                await store.link_google_identity(user.id, subject)
+                await store.link_google_identity(user.id, subject, email)
             except IntegrityError:
                 linked = await store.find_user_by_google_subject(subject, email)
                 if linked is None or linked.id != user.id:
