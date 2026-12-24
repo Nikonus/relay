@@ -29,9 +29,10 @@ declare global {
 type Props = {
   onCredential: (credential: string) => Promise<void>;
   onError: (message: string) => void;
+  pending?: boolean;
 };
 
-export function GoogleSignInButton({ onCredential, onError }: Props) {
+export function GoogleSignInButton({ onCredential, onError, pending = false }: Props) {
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
   const buttonRef = useRef<HTMLDivElement>(null);
   const credentialHandler = useRef(onCredential);
@@ -90,13 +91,14 @@ export function GoogleSignInButton({ onCredential, onError }: Props) {
   }
 
   return (
-    <div className="google-sign-in">
+    <div className={`google-sign-in${pending ? " is-pending" : ""}`} aria-busy={pending}>
       <Script
         src="https://accounts.google.com/gsi/client"
         strategy="afterInteractive"
         onReady={() => setScriptReady(true)}
       />
       <div ref={buttonRef} aria-label="Continue with Google" />
+      {pending ? <span className="google-sign-in-loading"><span className="spinner" /> Signing in with Google…</span> : null}
     </div>
   );
 }
