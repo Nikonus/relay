@@ -58,12 +58,12 @@ export default function LoginPage() {
               <input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
             </Field>
             <Button type="submit" variant="primary" disabled={pending}>
-              {pending ? "Signing in" : "Sign in"}
+              {pending ? <><span className="spinner" /> Signing in…</> : "Sign in"}
             </Button>
           </div>
         </form>
         <div className="auth-divider" aria-hidden="true"><span>or</span></div>
-        <GoogleSignInButton onCredential={handleGoogleCredential} onError={setError} />
+        <GoogleSignInButton onCredential={handleGoogleCredential} onError={setError} pending={pending} />
         <p className="text-muted text-sm">
           New to Relay? <Link href="/register">Create an account</Link>. Read the <Link href="/terms">terms</Link> and{" "}
           <Link href="/privacy">privacy notice</Link>.
