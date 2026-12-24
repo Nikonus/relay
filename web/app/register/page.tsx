@@ -70,12 +70,12 @@ export default function RegisterPage() {
               <input id="password" type="password" autoComplete="new-password" required minLength={12} maxLength={256} value={password} onChange={(e) => setPassword(e.target.value)} />
             </Field>
             <Button type="submit" variant="primary" disabled={pending}>
-              {pending ? "Creating workspace…" : "Create account"}
+              {pending ? <><span className="spinner" /> Creating workspace…</> : "Create account"}
             </Button>
           </div>
         </form>
         <div className="auth-divider" aria-hidden="true"><span>or</span></div>
-        <GoogleSignInButton onCredential={handleGoogleCredential} onError={setError} />
+        <GoogleSignInButton onCredential={handleGoogleCredential} onError={setError} pending={pending} />
         <p className="text-muted text-sm">
           Already have an account? <Link href="/login">Sign in</Link>. By creating an account, you agree to the <Link href="/terms">terms</Link> and acknowledge the <Link href="/privacy">privacy notice</Link>.
         </p>
