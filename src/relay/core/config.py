@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     provider_max_concurrency: int = 50  # in-flight calls per provider config, per process
     metrics_token: SecretStr | None = None  # enables GET /metrics (bearer token)
     database_url: SecretStr | None = None  # app-role URL (postgresql+asyncpg://...)
+    google_client_id: str | None = None  # Google Identity Services web client ID
     redis_url: SecretStr | None = None  # absent: per-process counters (single instance only)
     mock_enabled: bool = True  # exposes deterministic mock aliases for demos and tests
 

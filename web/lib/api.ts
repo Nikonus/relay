@@ -100,6 +100,16 @@ export async function login(email: string, password: string): Promise<{ csrf_tok
   return data;
 }
 
+export async function loginWithGoogle(credential: string): Promise<{ csrf_token: string }> {
+  const data = await api<{ csrf_token: string }>("/admin/auth/google", {
+    method: "POST",
+    body: { credential },
+    csrf: false,
+  });
+  csrfToken = data.csrf_token;
+  return data;
+}
+
 export async function register(
   email: string,
   password: string,

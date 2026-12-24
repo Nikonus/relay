@@ -109,6 +109,37 @@ class AdminAuth:
         )
         return LoginResult(token, csrf, principal, self._ttl_s)
 
+    async def login_google(
+        self,
+        user_id: str,
+        client_ip: str,
+        correlation_id: str,
+    ) -> LoginResult:
+        user = await self._store.get_user(user_id)
+        if user is None or user.status != "active":
+            raise ApiError("invalid_credentials", 401)
+        memberships = await self._store.memberships(user.id)
+        if not memberships:
+            raise ApiError("invalid_credentials", 401)
+        workspace_id, role = memberships[0]
+        token, csrf = new_token(), new_token()
+        await self._store.create_session(
+            digest(token),
+            user.id,
+            workspace_id,
+            digest(csrf),
+            self._now() + timedelta(seconds=self._ttl_s),
+        )
+        await self._store.audit(
+            AuditEvent(
+                "auth.google_login", "success", workspace_id, user.id, user.id, correlation_id
+            )
+        )
+        principal = SessionPrincipal(
+            user.id, user.email, workspace_id, role, digest(csrf), digest(token)
+        )
+        return LoginResult(token, csrf, principal, self._ttl_s)
+
     async def authenticate(self, token: str | None) -> SessionPrincipal:
         if not token:
             raise ApiError("not_authenticated", 401)

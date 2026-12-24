@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import platform
 import re
 import secrets
@@ -10,8 +11,10 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Literal
 
+import jwt
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
+from jwt import PyJWKClient
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from sqlalchemy.exc import IntegrityError
 
@@ -76,6 +79,10 @@ class LoginBody(_Body):
     email: str = Field(max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     password: str = Field(min_length=1, max_length=256)
     workspace_id: str | None = Field(default=None, max_length=128)
+
+
+class GoogleLoginBody(_Body):
+    credential: str = Field(min_length=100, max_length=8192)
 
 
 class RegisterBody(_Body):
@@ -385,6 +392,131 @@ def build_admin_router(
                 "role": result.principal.role,
             }
         )
+        response.set_cookie(
+            COOKIE,
+            result.session_token,
+            max_age=result.ttl_s,
+            httponly=True,
+            secure=settings.cookie_secure,
+            samesite="strict",
+            path="/admin",
+        )
+        return response
+
+    @router.get("/auth/google/nonce")
+    async def google_nonce(request: Request) -> JSONResponse:
+        check_origin(request)
+        if not settings.google_client_id:
+            raise ApiError("google_sign_in_not_configured", 503)
+        nonce = new_token()
+        response = _json({"nonce": nonce})
+        response.set_cookie(
+            "relay_google_nonce",
+            nonce,
+            max_age=300,
+            httponly=True,
+            secure=settings.cookie_secure,
+            samesite="strict",
+            path="/admin/auth/google",
+        )
+        return response
+
+    @router.post("/auth/google")
+    async def google_login(body: GoogleLoginBody, request: Request) -> JSONResponse:
+        check_origin(request)
+        client_id = settings.google_client_id
+        if not client_id:
+            raise ApiError("google_sign_in_not_configured", 503)
+
+        def verify_credential() -> dict[str, Any]:
+            jwks = PyJWKClient("https://www.googleapis.com/oauth2/v3/certs")
+            signing_key = jwks.get_signing_key_from_jwt(body.credential)
+            return jwt.decode(
+                body.credential,
+                signing_key.key,
+                algorithms=["RS256"],
+                audience=client_id,
+                issuer=["accounts.google.com", "https://accounts.google.com"],
+                options={"require": ["exp", "iat", "sub", "email", "email_verified"]},
+            )
+
+        try:
+            claims = await asyncio.to_thread(verify_credential)
+        except Exception:
+            raise ApiError("invalid_google_credential", 401) from None
+
+        if not request.cookies.get("relay_google_nonce") or not secrets.compare_digest(
+            str(claims.get("nonce", "")), request.cookies["relay_google_nonce"]
+        ):
+            raise ApiError("invalid_google_nonce", 401)
+
+        email = str(claims.get("email", "")).strip().lower()
+        subject = str(claims.get("sub", "")).strip()
+        verified = claims.get("email_verified") is True
+        hosted_domain = claims.get("hd")
+        # Google is authoritative for Gmail addresses and verified Workspace identities.
+        if (
+            not subject
+            or not email
+            or not verified
+            or not (
+                email.endswith("@gmail.com")
+                or (
+                    isinstance(hosted_domain, str)
+                    and hosted_domain.lower() == email.rsplit("@", 1)[-1]
+                )
+            )
+        ):
+            raise ApiError("google_email_not_verified", 403)
+
+        ip = request.client.host if request.client else "unknown"
+        await auth._limit(f"login:ip:{ip}", settings.login_ip_limit)
+        await auth._limit(f"login:acct:{_short_email(email)}", settings.login_account_limit)
+
+        user = await store.find_user_by_google_subject(subject, email)
+        if user is None:
+            user = await store.find_user_by_email(email)
+            if user is None:
+                user_id = f"usr_{secrets.token_hex(8)}"
+                workspace_id = f"ws_{secrets.token_hex(10)}"
+                display_name = str(claims.get("name") or email.split("@", 1)[0]).strip()
+                workspace_name = f"{display_name[:60] or 'My'} Workspace"
+                try:
+                    await store.register_workspace_user(
+                        user_id,
+                        email,
+                        hash_password(new_token()),
+                        workspace_id,
+                        workspace_name,
+                    )
+                except IntegrityError:
+                    # Another first-login request may have created the same email.
+                    user = await store.find_user_by_email(email)
+                    if user is None:
+                        raise ApiError("google_account_conflict", 409) from None
+                else:
+                    user = await store.find_user_by_email(email)
+            if user is None or user.status != "active":
+                raise ApiError("invalid_credentials", 401)
+            try:
+                await store.link_google_identity(user.id, subject)
+            except IntegrityError:
+                linked = await store.find_user_by_google_subject(subject, email)
+                if linked is None or linked.id != user.id:
+                    raise ApiError("google_account_conflict", 409) from None
+        if user is None:
+            raise ApiError("invalid_credentials", 401)
+
+        result = await auth.login_google(user.id, ip, rid(request))
+        response = _json(
+            {
+                "csrf_token": result.csrf_token,
+                "user": {"id": result.principal.user_id, "email": result.principal.email},
+                "workspace_id": result.principal.workspace_id,
+                "role": result.principal.role,
+            }
+        )
+        response.delete_cookie("relay_google_nonce", path="/admin/auth/google")
         response.set_cookie(
             COOKIE,
             result.session_token,
